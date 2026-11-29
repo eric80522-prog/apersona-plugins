@@ -11,11 +11,12 @@ Three kinds, all decided on this machine from names only, before any file is ope
   and `**` as a whole path piece). A file deeper down overrides one above it, and within one folder
   `.apersonaignore` is read after `.gitignore`, so it has the last word. As in git, a path inside an ignored folder
   cannot be brought back. Rule files above the chosen folder are not looked at.
-- a rule file that is there but cannot be used (a shortcut, not a plain file, over the size limit, unreadable, or a
-  line of it that cannot be read as a pattern) means the rules of its folder are unknown, so that folder and
-  everything below it is left out whole and named in `Walk.rules_unread` with the reason, for the caller to tell the
-  owner: a rule not understood may be the one that keeps a private file out, so it never counts as no rule. A folder
-  that cannot be listed is named there too, its files never seen. A rule file that is not there is no rules.
+- a rule file that is there but cannot be used (a shortcut, not a plain file, over the size limit, unreadable, not
+  UTF-8 text, or a line of it that cannot be read as a pattern) means the rules of its folder are unknown, so that
+  folder and everything below it is left out whole and named in `Walk.rules_unread` with the reason, for the caller to
+  tell the owner: a rule not understood may be the one that keeps a private file out, so it never counts as no rule.
+  A folder that cannot be listed is named there too, its files never seen. A rule file that is not there is no rules.
+  A UTF-8 BOM in front of a rule file is skipped, as git does.
 
 No package is used: none is in the lockfile, and the rules fit in this file.
 """
@@ -46,6 +47,8 @@ class RuleProblem(Enum):
     NOT_A_FILE = "不是一般檔案"
     TOO_LARGE = f"超過 {MAX_RULE_BYTES // 1_000_000} MB 上限"
     UNREADABLE = "讀不到"
+    #: bytes that are not UTF-8 text: never read with stand-ins, since the rule they spell would then match nothing
+    NOT_UTF8 = "不是 UTF-8 文字"
     #: a line that is no pattern this reads (`[z-a]`): not skipped, since it may be the rule that keeps a file out
     UNPARSABLE = "有一條看不懂"
 
@@ -173,11 +176,13 @@ def _load(folder: Path) -> tuple[list[Rule], RuleProblem | None]:
                 return [], RuleProblem.NOT_A_FILE
             if mode.st_size > MAX_RULE_BYTES:
                 return [], RuleProblem.TOO_LARGE
-            rules += parse(path.read_text(encoding="utf-8", errors="replace"))
+            rules += parse(path.read_text(encoding="utf-8-sig"))
         except FileNotFoundError:
             continue  # no rule file: no rules, nothing is hidden
         except OSError:
             return [], RuleProblem.UNREADABLE
+        except UnicodeDecodeError:
+            return [], RuleProblem.NOT_UTF8
         except re.error:
             return [], RuleProblem.UNPARSABLE
     return rules, None
