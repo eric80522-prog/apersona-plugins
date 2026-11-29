@@ -28,11 +28,14 @@ from apersona_safe import EXIT_FAILED, STATUS_EXITS, clean, exit_line, fenced, o
 
 #: the hook's own share of the 3 s; `APERSONA_HOOK_BUDGET_S` widens it only where a test runs on a busy machine
 BUDGET_S = float(os.environ.get("APERSONA_HOOK_BUDGET_S") or 2.2)
-#: the most of the site's words one hook puts in front of the model: the opening (as the site's own 8,000) and a turn
+#: the most of the site's words one hook puts in front of the model: the opening and a turn (the hook's own cut, for
+#: what the platform lets a hook put in; how long the pack itself is, the site decides)
 MAX_TEXT = 8_000
 MAX_TURN_TEXT = 300
 CUT_NOTICE = "（資料未完整交付；以下只有前段，未登記為已收到。）"
-OPENING_CUT_NOTICE = "（開場資料未完整交付；本人更正或規矩可能缺漏，可用 opening 取回伺服器開場包。）"
+#: said first when the opening was cut: what the pack carries and so may be missing below (his corrections, his
+#: open dealings with others, his rules), and where the whole pack is
+OPENING_CUT_NOTICE = "（開場資料未完整交付；本人更正、未結的往來或規矩可能缺漏，可用 opening 取回伺服器開場包。）"
 #: what the model is told when the opening did not arrive in time: one line, so it fetches the pack itself
 #: of the hook's time, what the request after the login keeps for itself (the 開場包 answers in about 0.9 s)
 FETCH_RESERVE_S = 1.0
