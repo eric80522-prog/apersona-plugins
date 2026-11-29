@@ -21,7 +21,7 @@ When the task follows the owner's working documents or needs how similar past ca
 
 For later recall calls in this conversation, carry the receipt identifiers of complete replies actually received in `received`, with the same conversation identifier and connection. A timeout, missing or truncated reply is not receipt confirmation. Receipt confirmation does not mean the model adopted the evidence.
 
-Write a useful Markdown answer grounded in the returned material: options, reasons, sources, and the returned pending-item count where present. Distinguish the owner's evidence from your suggestions; missing evidence remains unknown. An empty persona or recall miss is not an authentication failure. Existing evidence can still support an answer when new reading is paused for cost.
+Write the answer the way the connector's instructions say. Distinguish the owner's evidence from your suggestions; missing evidence remains unknown. An empty persona or recall miss is not an authentication failure. Existing evidence can still support an answer when new reading is paused for cost.
 
 For an owner correction, use the available correction tools against the specific claim or passage they identify. Follow their current instruction; do not infer agreement or manufacture a pending-item count. Use `source` or `delivery_history` when the task needs the original source or delivered packet.
 
