@@ -160,12 +160,11 @@ def post_tool_receipt(fields: dict[str, object]) -> tuple[str, str] | None:
     if not all(isinstance(fields.get(k), str) and fields.get(k) for k in ("session_id", "tool_use_id")):
         return None
     response = fields.get("tool_response")
-    if not isinstance(response, dict):
-        return None
-    result = cast("dict[str, object]", response)
+    result = cast("dict[str, object]", response) if isinstance(response, dict) else {}
     if any(result.get(k) or fields.get(k) for k in ("isError", "is_error", "truncated", "is_truncated")):
         return None
-    return recall_receipt(result.get("content"))
+    # Claude Code can send the content blocks directly on PostToolUse.
+    return recall_receipt(response if isinstance(response, list) else result.get("content"))
 
 
 def fetch_json(request: urllib.request.Request, deadline_s: float) -> object:
