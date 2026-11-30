@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 PLUGIN = Path(__file__).parents[1] / "plugin"
+LISTING_ICON = PLUGIN / ".claude-plugin" / "icon.png"
 #: names that only mean something inside the private product repo, and the install line that needs its key
 PRIVATE = re.compile(
     r"Eric|PRD|AGENTS(?!\.md)|研究庫|產品庫|persona_framework|git\+ssh|v5\.0|M3-\d|機台|src/apersona|plugin/bin"
@@ -21,6 +22,7 @@ def test_nothing_in_the_plugin_folder_names_the_private_repo_or_its_paths():
     found = {
         p.relative_to(PLUGIN).as_posix(): sorted(set(PRIVATE.findall(p.read_text(encoding="utf-8"))))
         for p in public_files()
+        if p != LISTING_ICON
     }
     assert {name: hits for name, hits in found.items() if hits} == {}
 
