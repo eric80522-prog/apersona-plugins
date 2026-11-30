@@ -388,14 +388,6 @@ def session_source(fields: dict[str, object]) -> str | None:
     return label if re.fullmatch(r"[A-Za-z0-9_-]{1,32}", label) else "unknown"
 
 
-def switched_off(data: Path) -> bool:
-    try:
-        text = (data / "apersona.json").read_text(encoding="utf-8")
-    except OSError:
-        return False
-    return re.search(r'"on"\s*:\s*false', text) is not None
-
-
 def codex_config(data: Path) -> str:
     "The site from the installer's config.json (the login is the device login's); unreadable is not_configured."
     record = read_json(data / "config.json")
@@ -413,7 +405,7 @@ def codex_main(kind: str) -> int:
         return 0
     hook_input = sys.stdin.buffer.read().decode("utf-8", errors="replace")
     fields = hook_fields(hook_input)
-    if switched_off(data) or not allows(fields.get("cwd")):
+    if not allows(fields.get("cwd"), switch=data / "apersona.json"):
         return 0
     event_id = f"ev-{started_ms}-{os.getpid()}-{os.urandom(2).hex()}"
     if not append_log({"event_id": event_id, "kind": kind, "phase": "start", "ts_ms": started_ms}, "codex"):
@@ -493,7 +485,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("Claude Code 沒有每輪提示 hook")
     started_ms = args.started_ms or now_ms()
     hook_input = sys.stdin.buffer.read(8 * 1024 * 1024 + 1).decode("utf-8", errors="replace")
-    if not allows(hook_fields(hook_input).get("cwd")):
+    if not allows(hook_fields(hook_input).get("cwd"), switch=switch_file()):
         log_end(args.event_id, args.kind, "skipped", "project_disabled", started_ms)
         return 0
     receipt = post_tool_receipt(hook_fields(hook_input)) if args.kind == "receipt" else None
