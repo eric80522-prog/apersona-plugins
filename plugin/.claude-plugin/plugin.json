@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "apersona",
-  "version": "0.2.37",
+  "version": "0.2.38",
   "icon": "./.claude-plugin/icon.png",
   "description": "在 Claude Code 自動拿開場包和確認收件，並用 MCP 查本人記憶、判讀或手動送資料。",
   "author": {
@@ -18,12 +18,16 @@
       "type": "string",
       "title": "伺服器網址（選填）",
       "description": "預設 https://www.apersonaai.com；只有連自己架的伺服器才填。",
+      "default": "https://www.apersonaai.com",
       "required": false
     }
   },
   "mcpServers": {
     "apersona": {
       "command": "bash",
+      "env": {
+        "CLAUDE_PLUGIN_OPTION_SITE": "${user_config.site}"
+      },
       "args": [
         "${CLAUDE_PLUGIN_ROOT}/hooks/mcp.sh"
       ]
