@@ -78,6 +78,25 @@ def _folder(value: object) -> bool:
     return isinstance(value, str) and bool(value) and not value.startswith(PROJECT_PREFIX)
 
 
+def _settings(config: Path) -> dict[str, object] | None:
+    "One switch file's settings: a missing one is on (no time); one unreadable or not an object is None (off)."
+    try:
+        record = json.loads(config.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {"on": True}
+    except OSError:  # one exception per clause: the formatter would drop the parentheses python 3.9 needs
+        return None
+    except ValueError:
+        return None
+    return cast("dict[str, object]", record) if isinstance(record, dict) else None
+
+
+def switch_on(switch: Path) -> bool:
+    "Whether one switch file lets the hooks run, read as `allows` reads it."
+    settings = _settings(switch)
+    return settings is not None and settings.get("on") is True
+
+
 def allows(cwd: object, at: str | None = None, switch: Path | None = None) -> bool:
     """Whether the hooks may run for `cwd` (and, with `at`, whether a message written then may be taken): every
     project switch from `cwd` up and the client's global `switch` must be on, and `at` after each one's last turn on.
@@ -85,18 +104,8 @@ def allows(cwd: object, at: str | None = None, switch: Path | None = None) -> bo
     path = project_path(cwd)
     configs = [directory / ".apersona.json" for directory in (path, *path.parents)]
     for config in [switch, *configs] if switch is not None else configs:
-        try:
-            record = json.loads(config.read_text(encoding="utf-8"))
-        except FileNotFoundError:
-            continue
-        except OSError:
-            return False
-        except ValueError:
-            return False
-        if not isinstance(record, dict):
-            return False
-        settings = cast("dict[str, object]", record)
-        if settings.get("on") is not True:
+        settings = _settings(config)
+        if settings is None or settings.get("on") is not True:
             return False
         if at is not None and "since" in settings:
             try:

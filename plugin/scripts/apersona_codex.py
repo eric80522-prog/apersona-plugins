@@ -14,6 +14,7 @@ from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import apersona_login  # noqa: E402
+from apersona_projects import switch_on  # noqa: E402
 from apersona_safe import (  # noqa: E402
     EXIT_FAILED,
     checked_site,
@@ -257,7 +258,6 @@ def set_switch(on: bool, project: str | None = None) -> int:
 
 def status() -> int:
     data = data_home()
-    hook = load_hook()
     installed = (data / "config.json").exists() and (data / "bin" / HOOK_NAME).exists()
     print("已安裝" if installed else "沒有安裝")
     try:
@@ -270,7 +270,7 @@ def status() -> int:
         site = ""
     if site:
         print("登入：" + ("已登入 " + site if apersona_login.logged_in(site) else "還沒登入 " + site))
-    print("開場包與每輪記憶：" + ("關" if hook.switched_off(data) else "開"))
+    print("開場包與每輪記憶：" + ("開" if switch_on(data / "apersona.json") else "關"))
     return 0
 
 
