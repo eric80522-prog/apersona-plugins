@@ -441,13 +441,14 @@ def refresh_in_background(site: str) -> None:
         pass  # the next turn tries again; `/apersona:login status` trades too
 
 
-def logout(site: str) -> str:
+def sign_out() -> int:
     """Sign this machine out: the refresh token revoked on the website (RFC 7009 `/oauth2/revoke`, `client_id` and
     `token`; that signs the whole grant out, the access token with it), then the credentials file deleted, whether
     the site could be reached or not. What happened, in his words."""
     record = read_credentials()
     if not record:
-        return "這台本來就沒有登入"
+        print("這台本來就沒有登入")
+        return 0
     refresh, client_id, where = record.get("refresh"), record.get("client_id"), record.get("site")
     said = ""
     if isinstance(refresh, str) and isinstance(client_id, str) and isinstance(where, str):
@@ -459,15 +460,11 @@ def logout(site: str) -> str:
         except ValueError:
             said = "連不上網站，網站上請按「登出這台」"
     try:
-        credentials_path().unlink()
+        credentials_path().unlink(missing_ok=True)
     except OSError:
-        pass
-    return (said + "；" if said else "") + "這台的登入檔已刪除"
-
-
-def sign_out(site: str) -> int:
-    """Revoke this device and remove its local credential."""
-    print(logout(site))
+        print((said + "；" if said else "") + "無法刪除這台的登入檔，請確認檔案權限後再登出。")
+        return EXIT_FAILED
+    print((said + "；" if said else "") + "這台的登入檔已刪除")
     return 0
 
 
@@ -518,7 +515,7 @@ def _main(args: argparse.Namespace) -> int:
         print(str(e))
         return EXIT_FAILED
     if args.command == "logout":
-        return sign_out(site)
+        return sign_out()
     if args.command in ("status", "refresh"):
         if not logged_in(site):
             if args.command == "status":
