@@ -13,7 +13,7 @@ When the task follows the owner's working documents or needs how similar past ca
 
 On later recall calls, return only receipt identifiers from complete replies actually received through this same connection in `received`, retaining the conversation identifier. Missing, truncated or timed-out replies are not acknowledged. Receipt is not evidence of adoption.
 
-Write the answer the way the connector's instructions say. Missing evidence remains unknown. These packages do not automatically capture messages or AI answers. Capture requires explicit owner consent; paid reading requires the owner's agreement to its estimate. A `connector_read_only` rejection means the owner must enable uploads and modifications for this connection in the site's settings; do not create another login to bypass it.
+Missing evidence remains unknown. These packages do not automatically capture messages or AI answers. Capture requires explicit owner consent; paid reading requires the owner's agreement to its estimate. A `connector_read_only` rejection means the owner must enable uploads and modifications for this connection in the site's settings; do not create another login to bypass it.
 
 When the owner corrects a judgment ("that is not me" or "I would not do that"), discover `claim` and call it with `kind="correction"`, their own words in `text`, and the applicable `stake` from the live schema. Include only context they supplied; do not invent a registration identifier or correction reason. To withdraw a correction at their request, use its returned number in `withdraws` and their withdrawal words in `text`. Check the tool reply before saying the correction was saved. Owner corrections remain available on read-only connections.
 
