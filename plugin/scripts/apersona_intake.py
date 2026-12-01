@@ -72,6 +72,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
 from decimal import ROUND_CEILING, Decimal
 from functools import partial
 from io import TextIOWrapper
@@ -97,7 +98,9 @@ FILES_PATH = "/api/intake/files"
 FILES_CONSENT_PATH = "/api/intake/files/consent"
 FILES_DECLINE_PATH = "/api/intake/files/decline"
 #: what the upload step does, in the site's own words
-PREPARED = "先送上來準備，同意後才讀；不同意就不讀（7 天沒回答也當作不讀）。"
+PREPARED = "先送上來準備，同意後才讀；不同意就不讀。"
+#: when a batch he has not answered stops being searched before his yes (the site's `expiresAt`); a yes still reads it
+SEARCHED_UNTIL = "從 {} 起，這批不再拿來做同意前的字面搜尋；之後同意照樣讀。"
 SEGMENTS_PATH = "/api/intake/segments"
 CANCEL_PATH = "/api/intake/cancel"
 #: what the site takes in one request: more goes in another batch
@@ -720,6 +723,8 @@ def said(
         )
     if agreeable:
         lines.append(PREPARED if readable else "同意後只補登完整訊息觀測，不重新讀取、不花錢；不同意不補登。")
+        if until := searched_until(agreeable):
+            lines.append(SEARCHED_UNTIL.format(until))
         action = "要開始讀" if readable else "要補登觀測"
         sentence, codes = question(agreeable)
         code = f"，並說出確認碼 {codes}" if codes else ""
@@ -731,6 +736,15 @@ def said(
     if not agreeable and not rules:
         lines.append("這次沒有能讀的段落，不用同意。")
     return "\n".join(lines + ([rules] if rules else []))
+
+
+def searched_until(answers: list[dict[str, object]]) -> str:
+    "The earliest day the site stops searching these batches before his yes, in Taipei time; empty when it sent none."
+    ends = sorted(str(a["expiresAt"]) for a in answers if a.get("expiresAt"))
+    if not ends:
+        return ""
+    there = datetime.fromisoformat(ends[0]).astimezone(timezone(timedelta(hours=8)))
+    return f"{there.month} 月 {there.day} 日 {there:%H:%M}（台北時間）"
 
 
 def rules_line(answers: list[dict[str, object]]) -> str:
