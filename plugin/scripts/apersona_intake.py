@@ -49,7 +49,9 @@ Standard library only, like the hooks: nothing of the product is installed on hi
                       reached this machine is cancelled too; `status` reads the site the same way.
 
 The work folder is `~/.apersona/intake/<hash of the folder's path>/` (700, its files 600), never inside the material
-folder, which may be synced to a cloud drive or committed to git.
+folder, which may be synced to a cloud drive or committed to git. It keeps a random key for each file it sent
+(`FILE_KEYS`), sent with every version of that file, so the site cuts a changed version under the file it read before
+(同一份檔) instead of beside it; the key says nothing of the file's path or name.
 
 A failure is 暫時 (no connection, 5xx, 429: the same request again, MAX_RETRIES times at most, waiting `retry_after`
 or BACKOFF_S) or 永久 (the rest: it stops, says why and what to do). Exit codes: 3 stopped for good, 5 still failing
@@ -142,6 +144,10 @@ class RefusedError(Exception):
 
 class PausedError(RefusedError):
     "A 暫時 failure that outlasted the retries: run it again later."
+
+
+#: the work folder's file of each sent file's key: its path in the material folder -> a random key (`file_keys`)
+FILE_KEYS = "file_keys.json"
 
 
 def write_json(path: Path, value: object) -> None:
@@ -264,6 +270,22 @@ def multipart(fields: list[tuple[str, str]], files: list[tuple[str, bytes]]) -> 
         out += [head.encode(), data, b"\r\n"]
     out.append(f"--{boundary}--\r\n".encode())
     return b"".join(out), f"multipart/form-data; boundary={boundary}"
+
+
+def file_keys(work: Path, relatives: "list[str]") -> "dict[str, str]":
+    """Each file's own key, kept in the work folder (`FILE_KEYS`) and made the first time the file is sent: random, never
+    taken from its path or name, the same for every later version of it (the site's `fileKey`). A list that cannot be
+    read starts again, and the files are new to the site once more."""
+    path = work / FILE_KEYS
+    try:
+        kept: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        kept = {}
+    keys = {str(k): str(v) for k, v in cast("dict[object, object]", kept).items()} if isinstance(kept, dict) else {}
+    for relative in relatives:
+        keys.setdefault(relative, secrets.token_hex(12))
+    write_json(path, keys)
+    return keys
 
 
 def origin_of(relative: str) -> dict[str, object]:
@@ -625,6 +647,7 @@ def send(work: Path, me: list[str], take: list[str] | None = None, purpose: str 
     origins: dict[str, dict[str, object]] = {}  # the name it goes up under -> what this machine saw of it
     held = [] if take else [(str(h[0]), str(h[1])) for h in cast("list[list[str]]", plan.get("held") or [])]
     sending: list[tuple[str, bytes]] = []
+    keys = file_keys(work, relatives)
     for relative in relatives:
         data, why = prepared(folder / relative, ai=plan.get("ai") is True)
         if data is None:
@@ -632,7 +655,7 @@ def send(work: Path, me: list[str], take: list[str] | None = None, purpose: str 
             continue
         code = f"src-{secrets.token_hex(6)}{Path(relative).suffix.lower()}"
         local[code] = relative
-        origins[code] = {} if plan.get("ai") is True else origin_of(relative)
+        origins[code] = {**({} if plan.get("ai") is True else origin_of(relative)), "fileKey": keys[relative]}
         sending.append((code, data))
     write_json(work / "files.json", local)
     answers: list[dict[str, object]] = []
