@@ -9,7 +9,8 @@ Standard library only, like the hooks: nothing of the product is installed on hi
                       own intake keeps) and print what `send` would send: each file with its size, how many and how
                       large in all, and which would not be sent and why. It asks the site nothing. His home folder
                       itself, or more than `MAX_ASK_FILES` files, stops here first and asks him (`--large` once he has
-                      said yes). The list is kept (`plan.json`) for `send`.
+                      said yes). A folder lists its first `MAX_FOLDER_FILES` files in sorted order; how many more
+                      it holds is said, and they are not sent. The list is kept (`plan.json`) for `send`.
 - `--ai ask`          the same, for his AI conversation records on this machine instead of a folder, found in one go:
                       Claude Code's main conversations (`claude_conversations`) and the Codex
                       sessions a person typed in (`~/.codex/sessions`, by the rollout's first line,
@@ -119,6 +120,8 @@ RETRY_AFTER_MAX_S = 120
 TEMPORARY_ERRORS = ("rate_limited", "unavailable")
 #: more files than this in one `ask` stops to ask him first
 MAX_ASK_FILES = 200
+#: a folder lists at most this many files (plugin_folder_max_files, 02 章 R-093); the rest are named by count, not sent
+MAX_FOLDER_FILES = 2000
 #: what a text file that is not UTF-8 is tried as (Taiwan's older Windows notes)
 LEGACY_ENCODINGS = ("big5", "cp950")
 TOO_LARGE_HERE = f"檔案太大（一份最多 {MAX_FILE_BYTES // (1024 * 1024)} MB），這份沒送"
@@ -535,6 +538,7 @@ def ask(folder: Path | None, work: Path, large: bool) -> int:
     if folder is None:
         base = Path.home().resolve()
         records, held, left_out, unread = ai_records()
+        beyond = 0
         tools = {
             str(path.resolve().relative_to(base)) if base in path.resolve().parents else str(path.resolve()): tool
             for tool, path in records
@@ -542,7 +546,8 @@ def ask(folder: Path | None, work: Path, large: bool) -> int:
     else:
         base, held = folder.resolve(), []
         walk = Walk(folder, SUFFIXES)
-        tools, left_out, unread = dict.fromkeys(walk.files, ""), walk.left_out, walk.rules_unread
+        tools, left_out, unread = dict.fromkeys(walk.files[:MAX_FOLDER_FILES], ""), walk.left_out, walk.rules_unread
+        beyond = len(walk.files) - MAX_FOLDER_FILES
         broad = too_broad(folder, len(walk.files))
         if broad and not large:
             print(f"先停下來問本人：{broad}。確定要整個送嗎？")
@@ -584,6 +589,11 @@ def ask(folder: Path | None, work: Path, large: bool) -> int:
         lines.append(f"照 .gitignore／.apersonaignore、捷徑與一律不讀的檔，排除了 {left_out} 份，不送")
     if unread:
         lines.append(unread_sentence(unread))
+    if beyond > 0:
+        lines.append(
+            f"這個資料夾有 {MAX_FOLDER_FILES + beyond} 份，只列照檔名排在前面的 {MAX_FOLDER_FILES} 份；"
+            f"其餘 {beyond} 份這次不送，要送請分成幾個資料夾各跑一次"
+        )
     lines.append(f"本機工作資料夾：{work}")
     if rows:
         lines.append(
