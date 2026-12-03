@@ -631,7 +631,7 @@ def _plan_as_asked(work: Path) -> dict[str, object]:
 
 def send(work: Path, me: list[str], take: list[str] | None = None, purpose: str = "") -> int:
     """`send`: the files `ask` listed, exactly (their secrets dropped here), and what the site found, with the site's
-    sentence for his yes to the read (its amounts and confirmation code). `take` the files of the list he said yes for
+    quote for his own approval (expected and maximum costs). `take` the files of the list he said yes for
     after the site held parts of them he had deleted: only those go, and those parts are taken as new. `purpose` what
     he said these files of his own writing are for (`PURPOSES`); his AI records are conversations and have none."""
     site, persona, key = options()
@@ -725,6 +725,7 @@ def said(
         found.append(line)
     agreeable = _agreeable(answers)
     found += [str(a["estimateWords"]) for a in agreeable[:1] if a.get("estimateWords")]
+    found += [f"工作編號：{a['jobId']}" for a in answers if a.get("jobId")]
     lines = [fenced("\n".join(found))]
     if local:
         skipped = f"，沒送 {len(held)} 份" if held else ""
@@ -748,13 +749,11 @@ def said(
         lines.append(PREPARED if readable else "同意後只補登完整訊息觀測，不重新讀取、不花錢；不同意不補登。")
         if until := searched_until(agreeable):
             lines.append(SEARCHED_UNTIL.format(until))
-        action = "要開始讀" if readable else "要補登觀測"
-        sentence, codes = question(agreeable)
-        code = f"，並說出確認碼 {codes}" if codes else ""
-        lines.append(
-            f"{action}，請本人親口說同意：「{sentence}」{code}；AI 不能代為同意。"
-            '本人說了，才跑 consent yes --words "<本人那句原話>"'
-        )
+        lines.append(question(agreeable))
+        if readable:
+            lines.append("請在客戶端同意框逐筆確認報價，或到網站查看這次上傳並同意。若透過對話同意，請本人從網站取得該筆確認碼。")
+        else:
+            lines.append('本人說同意才跑 consent yes --words "<本人那句原話>"。')
     rules = rules_line(answers)
     if not agreeable and not rules:
         lines.append("這次沒有能讀的段落，不用同意。")
@@ -776,11 +775,7 @@ def rules_line(answers: list[dict[str, object]]) -> str:
     if not rules:
         return ""
     sentence = rules[0].get("question")
-    codes = " ".join(c for c in (str(r.get("confirmCode") or "") for r in rules) if c.isdigit())
-    return (
-        f"也可以只整理規矩（不逐段讀；之前送過的檔也能再整理一次；會花錢）：本人親口說「{sentence}」"
-        f"並說出確認碼 {codes}，才跑 consent rules --words \"<本人那句原話>\"。"
-    )
+    return f"只整理規矩（不逐段讀，會花錢）：{sentence}。請在客戶端同意框或網站上確認這筆規矩整理的報價。"
 
 
 #: the site's sentence, piece by piece (`reading.consent.decision`: QUESTION, SUPPLEMENT, TAKEN_BACK and the paid
@@ -797,10 +792,9 @@ def money(usd: Decimal) -> str:
     return "US$" + str(usd.quantize(Decimal("0.01"), ROUND_CEILING))
 
 
-def question(agreeable: list[dict[str, object]]) -> tuple[str, str]:
+def question(agreeable: list[dict[str, object]]) -> str:
     """The one sentence for every batch, made here (never the site's words: what he is asked to say is not up to the
-    site) from the site's counts and its quote's numbers (`estimate`: the expected cost and the most, summed over the
-    batches), and the confirmation code(s) it must carry (digits only)."""
+    site) from the site's counts and the expected and maximum costs summed over its quotes."""
     files = [cast("dict[str, object]", f) for a in agreeable for f in cast("list[object]", a.get("files") or [])]
     n = sum(1 for f in files if not f.get("reason"))
     metadata = sum(int(cast(int, a.get("metadataParts") or 0)) for a in agreeable)
@@ -808,7 +802,7 @@ def question(agreeable: list[dict[str, object]]) -> tuple[str, str]:
     back = sum(int(cast(int, f.get("takenBack") or 0)) for f in files)
     tail = TAKEN_BACK.format(back) if back else ""
     if not readable:
-        return (SUPPLEMENT.format(metadata) if metadata else READ.format(0)) + tail, ""
+        return (SUPPLEMENT.format(metadata) if metadata else READ.format(0)) + tail
     sentence = READ.format(n)
     quoted = [cast("dict[str, object]", a["estimate"]) for a in agreeable if isinstance(a.get("estimate"), dict)]
     if quoted and len(quoted) == len(agreeable):
@@ -816,8 +810,7 @@ def question(agreeable: list[dict[str, object]]) -> tuple[str, str]:
         cap = sum((Decimal(str(q.get("cap"))) for q in quoted), Decimal(0))
         sentence += f"，預估 {money(expected)}，最多 {money(cap)}"
     sentence += ("；另" + SUPPLEMENT.format(metadata) if metadata else "") + tail
-    codes = [str(a.get("confirmCode") or "") for a in agreeable if a.get("readableParts")]
-    return sentence, " ".join(c for c in codes if c.isdigit())
+    return sentence
 
 
 def _uploads(work: Path) -> dict[str, object]:
