@@ -3,14 +3,14 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "python \"${PLUGIN_ROOT}/scripts/remind.py\"",
+        "command": "python3 scripts/remind.py",
         "timeout": 5
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
-        "command": "python \"${PLUGIN_ROOT}/scripts/remind.py\"",
+        "command": "python3 scripts/remind.py",
         "timeout": 5
       }
     ]

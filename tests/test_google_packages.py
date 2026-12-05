@@ -1,6 +1,7 @@
-"""Installable Google packages must stay isolated from device-login adapters."""
+"""Installable Google and Codex packages must stay isolated from device-login adapters and match the 23-tool API."""
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -9,11 +10,28 @@ from pathlib import Path
 import pytest
 
 PLUGIN = Path(__file__).resolve().parents[1] / "plugin"
+REMOVED_TOOLS = (
+    "skill_packs",
+    "ask_skill",
+    "report_skill_outcome",
+    "skill_scorecard",
+    "read_skill_source",
+    "define_skill_pack",
+)
+RENAMED_TOOLS = (
+    "workspace_status",
+    "select_workspace",
+    "agree_upload",
+    "decline_upload",
+    "upload_result",
+    "delivery_history",
+)
 
 
 def test_google_packages_use_host_native_remote_transport():
-    antigravity = json.loads((PLUGIN / "antigravity/mcp_config.json").read_text())
-    gemini = json.loads((PLUGIN / "gemini/gemini-extension.json").read_text())
+    antigravity = json.loads((PLUGIN / "antigravity/mcp_config.json").read_text(encoding="utf-8"))
+    manifest = json.loads((PLUGIN / "antigravity/.antigravity-plugin/plugin.json").read_text(encoding="utf-8"))
+    gemini = json.loads((PLUGIN / "gemini/gemini-extension.json").read_text(encoding="utf-8"))
     ag = antigravity["mcpServers"]["apersona"]
     gm = gemini["mcpServers"]["apersona"]
     assert ag["serverUrl"] == gm["httpUrl"] == "https://www.apersonaai.com/mcp"
@@ -22,11 +40,12 @@ def test_google_packages_use_host_native_remote_transport():
         assert not ({"command", "args", "headers", "env", "oauth", "trust", "variables"} & config.keys())
     assert all(value["eager"] for value in ag["tools"].values())
     assert {"opening", "lookup", "recall"} <= ag["tools"].keys()
+    assert len(manifest.get("suggestedPrompts", [])) == 3
     assert not (PLUGIN / "gemini/hooks").exists()
 
 
-@pytest.mark.parametrize("platform", ["antigravity", "gemini"])
-def test_google_skills_are_self_contained(platform, tmp_path):
+@pytest.mark.parametrize("platform", ["antigravity", "gemini", "codex"])
+def test_skills_are_self_contained_and_match_current_tools(platform, tmp_path):
     installed = tmp_path / platform
     shutil.copytree(PLUGIN / platform, installed)
     skill = installed / "skills/apersona/SKILL.md"
@@ -35,40 +54,86 @@ def test_google_skills_are_self_contained(platform, tmp_path):
     assert "description:" in text.split("---", 2)[1]
     assert not any(path.is_symlink() for path in installed.rglob("*"))
     assert not (installed / "scripts/apersona_login.py").exists()
+    for removed in REMOVED_TOOLS:
+        assert removed not in text, f"removed tool {removed} found in {platform} SKILL.md"
+    for renamed in RENAMED_TOOLS:
+        assert not re.search(rf"(?:`{renamed}`|\b{renamed}\()", text), (
+            f"unmerged tool call {renamed} found in {platform} SKILL.md"
+        )
+    for expected in ('workspace(mode="create_persona"', 'recall(mode="search"', 'answer_upload(', 'job('):
+        assert expected in text, f"missing {expected} in {platform} SKILL.md"
 
 
 @pytest.mark.parametrize("event", ["SessionStart", "PreInvocation"])
 def test_installed_antigravity_guidance_does_not_expose_input(event, tmp_path):
     installed = tmp_path / "installed plugin"
     shutil.copytree(PLUGIN / "antigravity", installed)
-    hooks = json.loads((installed / "hooks.json").read_text())
+    hooks = json.loads((installed / "hooks.json").read_text(encoding="utf-8"))
     handler = hooks["apersona-guidance"][event][0]
-    # Exercise the actual manifest target after relocation, outside the repo.
-    target = handler["command"].split('"')[1].replace("${PLUGIN_ROOT}", str(installed))
-    assert Path(target).resolve().is_relative_to(installed.resolve())
+    assert handler["command"] == "python3 scripts/remind.py"
+    target = (installed / "scripts/remind.py").resolve()
+    assert target.is_relative_to(installed.resolve())
     secret = "private-owner-input-do-not-echo"
     result = subprocess.run(
-        [sys.executable, target],
+        [sys.executable, str(target)],
         input=json.dumps(
             {
                 "conversationId": "chat-a",
+                "hookEventName": event,
                 "lastUserInput": secret,
                 "transcriptPath": str(tmp_path / "missing.jsonl"),
-                "invocationNum": 9,
+                "invocationNum": 1,
             }
         ),
         capture_output=True,
         text=True,
-        cwd=tmp_path,
+        cwd=installed,
         check=True,
     )
     output = json.loads(result.stdout)
     assert "terminationBehavior" not in output
     assert len(output["injectSteps"]) == 1
-    assert isinstance(output["injectSteps"][0]["ephemeralMessage"], str)
+    assert isinstance(output["injectSteps"][0]["systemMessage"]["systemMessage"], str)
     assert secret not in result.stdout
     assert "Stop" not in hooks["apersona-guidance"]
     assert not result.stderr
+
+
+def test_antigravity_guidance_skips_repeat_pre_invocation(tmp_path):
+    installed = tmp_path / "antigravity"
+    shutil.copytree(PLUGIN / "antigravity", installed)
+    result = subprocess.run(
+        [sys.executable, "scripts/remind.py"],
+        input=json.dumps({"conversationId": "chat-a", "hookEventName": "PreInvocation", "invocationNum": 9}),
+        capture_output=True,
+        text=True,
+        cwd=installed,
+        check=True,
+    )
+    assert json.loads(result.stdout) == {}
+    assert result.stderr == ""
+
+
+def test_antigravity_set_site_switches_local_and_resets(tmp_path):
+    installed = tmp_path / "antigravity"
+    shutil.copytree(PLUGIN / "antigravity", installed)
+    script = installed / "scripts/set_site.py"
+    subprocess.run([sys.executable, str(script), "http://127.0.0.1:8000"], cwd=installed, check=True)
+    updated = json.loads((installed / "mcp_config.json").read_text(encoding="utf-8"))
+    assert updated["mcpServers"]["apersona"]["serverUrl"] == "http://127.0.0.1:8000/mcp"
+
+    bad = subprocess.run(
+        [sys.executable, str(script), "http://example.com"],
+        cwd=installed,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert bad.returncode == 2
+
+    subprocess.run([sys.executable, str(script), "--reset"], cwd=installed, check=True)
+    reset = json.loads((installed / "mcp_config.json").read_text(encoding="utf-8"))
+    assert reset["mcpServers"]["apersona"]["serverUrl"] == "https://www.apersonaai.com/mcp"
 
 
 @pytest.mark.parametrize("payload", ["not-json", "[]", "{}", '{"conversationId": 3}'])

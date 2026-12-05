@@ -29,18 +29,16 @@ Standard library only, like the hooks: nothing of the product is installed on hi
                       (`POST /api/intake/files`, at most `MAX_FILES` files and `MAX_TOTAL_BYTES` a batch, a file over
                       `MAX_FILE_BYTES` not sent); the site keeps them prepared, waiting for his yes, reads nothing and
                       spends nothing. What it found is printed as the site's data (`fenced`), and then the site's
-                      sentence to agree to, word for word: 「讀這 N 份，預估 US$X，最多 US$Y」, with its
-                      confirmation code. Reading spends money, so its yes is his own, after he has seen the amounts:
-                      the plugin never says it for him.
+                      sentence to agree to, word for word: 「讀這 N 份，預估 US$X，最多 US$Y」. Reading spends money,
+                      so its yes is his own, after he has seen the amounts: the plugin never says it for him.
                       A part he deleted on the site and sends again is not taken (刪過的內容，這次先不收): the files
                       are named, with how to take one back.
 - `send --take-deleted <path>`  his yes for that file of the list (one flag a file): only those files go, and
                       the parts of them he deleted are taken as new sources (read on his yes to the sentence).
-- `consent yes --words "<his sentence>"|no`  his answer to that sentence. Yes: each batch's yes with his own words
-                      (`POST /api/intake/files/consent`, `ownerReply`: the site takes it only when they carry the
-                      sentence's confirmation code, 跨模組 11-11), and the site queues the read, or says why not
-                      (only test accounts are read, nothing left to read; 「今天已經花了…要繼續嗎？」 answered
-                      with `--keep-going`). No:
+- `consent yes --words "<his sentence>"|no`  his answer to that sentence. Free metadata-only confirmation passes
+                      his own words (`POST /api/intake/files/consent`, `ownerReply`); paid reads always require
+                      approving via his client's native dialog or the website's agree button (`YesVia.SITE`, 跨模組
+                      11-11; no text confirmation codes). No:
                       each batch's no (`POST /api/intake/files/decline`): nothing is read, now or later; the site
                       keeps what it prepared and never reads it (as for a batch left without a yes for 7 days).
 - `status`            where each batch's read stands (`GET /api/intake/files`).
@@ -761,7 +759,7 @@ def said(
             lines.append(SEARCHED_UNTIL.format(until))
         lines.append(question(agreeable))
         if readable:
-            lines.append("請在客戶端同意框逐筆確認報價，或到網站查看這次上傳並同意。若透過對話同意，請本人從網站取得該筆確認碼。")
+            lines.append("請在客戶端同意框逐筆確認報價，或到網站查看這次上傳並按同意按鈕；不同意才跑 consent no。")
         else:
             lines.append('本人說同意才跑 consent yes --words "<本人那句原話>"。')
     rules = rules_line(answers)
@@ -835,11 +833,11 @@ def consent(work: Path, yes: bool, rules_only: bool = False, words: str = "", ke
     """`consent yes|no|rules`: his answer to the sentence, for every batch of the last `ask`. `rules`: his yes to the
     site's second sentence (`rulesOnly`, 「只整理成長期規矩，不逐段讀」) for each batch that has one, a batch of files
     sent before included (nothing new to read, but 長期規矩 is made again over what is kept); a batch without it
-    (nothing he said to an AI in it) is left unanswered. `words`: his own sentence, as said (the site takes a yes
-    that spends only when it carries the sentence's confirmation code); `keep_going`: his 「要繼續」 to what today
-    spent."""
+    site, and a batch without one (nothing he said to an AI in it) is left unanswered. `words`: his own sentence,
+    for non-spending supplement confirmation only (paid consent happens on the website, without confirmation codes);
+    `keep_going`: his 「要繼續」 to what today spent."""
     if yes and not words.strip():
-        raise RefusedError('要本人親口說的那句（含確認碼）：consent yes --words "<本人那句原話>"')
+        raise RefusedError('花錢的同意請直接到網站按同意；不花錢的補登才用：consent yes --words "<本人那句原話>"')
     site, persona, key = options()
     record = _uploads(work)
     answers = cast("list[dict[str, object]]", record["answers"])
@@ -959,7 +957,7 @@ def _main(argv: list[str] | None = None) -> int:
     )
     answer = commands.add_parser("consent")
     answer.add_argument("answer", choices=("yes", "no", "rules"))
-    answer.add_argument("--words", default="", help="本人同意時親口說的那一句（要有確認碼）；AI 不能代為同意")
+    answer.add_argument("--words", default="", help="不花錢補登時本人親口說的那一句；花錢的同意只在網站按；AI 不能代為同意")
     answer.add_argument("--keep-going", action="store_true", help="本人對「今天已經花了…要繼續嗎？」說要繼續")
     commands.add_parser("status")
     commands.add_parser("cancel")
