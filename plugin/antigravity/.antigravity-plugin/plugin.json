@@ -1,7 +1,16 @@
 {
   "name": "apersona",
   "displayName": "Apersona",
-  "version": "0.1.3",
-  "description": "Use your sourced experiences and preferences with Apersona.",
-  "homepage": "https://www.apersonaai.com"
+  "version": "0.2.0",
+  "description": "Use your sourced experiences, preferences, and rules with Apersona.",
+  "author": {
+    "name": "eric80522-prog"
+  },
+  "homepage": "https://www.apersonaai.com",
+  "repository": "https://github.com/eric80522-prog/apersona-plugins",
+  "suggestedPrompts": [
+    "接上我的 Apersona，用我過去的經驗與取捨幫我處理這件事。",
+    "幫我查我之前對這件事有沒有相關紀錄或原話。",
+    "幫我在 Apersona 建立第一個人格，或整理我想上傳的資料。"
+  ]
 }
