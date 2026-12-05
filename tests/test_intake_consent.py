@@ -17,6 +17,7 @@ def test_paid_receipt_keeps_the_job_and_costs_without_disclosing_a_code(monkeypa
     }
     shown = said([receipt], {}, [], 0)
     assert all(text in shown for text in ("cloud-synthetic-job", "US$0.10", "US$0.20", "US$0.05", "網站"))
+    assert "確認碼" not in shown
     # Older servers could still send codes; neither one belongs in the AI's output.
     receipt["confirmCode"] = "9437"
     receipt["rulesOnly"]["confirmCode"] = "7528"
