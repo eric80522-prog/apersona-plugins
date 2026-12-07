@@ -95,6 +95,15 @@ Antigravity 的 SessionStart／首輪 PreInvocation 只以 `systemMessage` 注�
 
 `python plugin/scripts/apersona_codex.py install` 裝 SessionStart 與 UserPromptSubmit，在 Codex `/hooks` 信任安裝的兩個 hooks。手動把遠端 MCP 加進 Codex 並由本人走 OAuth；安裝程式會列出指令。用同一支程式的 `status`、`on`、`off` 或 `uninstall` 管理 hooks。
 
+## Grok Build：原生外掛
+
+`grok/` 是獨立的 Grok Build 外掛套件（`.grok-plugin/marketplace.json` 指向 `./plugin/grok`）：內含 `SKILL.md`、遠端 HTTPS MCP 設定（`https://www.apersonaai.com/mcp`，OAuth 2.1）與只注入工具指引的 `SessionStart` hook（不發網路請求、不讀對話、沒有 `Stop` hook）。
+
+    grok plugin marketplace add https://github.com/eric80522-prog/apersona-plugins.git
+    grok plugin install apersona@apersona --trust
+
+初次使用請完成瀏覽器 OAuth 登入與授權，並在對話中確認取得 `opening` 回覆；網頁版 `grok.com`／雲端 Grok Bot 請直接新增遠端連接器（見 [連接器說明](../connector/README.md)）。移除外掛請執行 `grok plugin uninstall apersona`（或於 `/plugin` 管理），並另外到網站「授權裝置與連線」撤銷 OAuth。
+
 
 ## 只停用一個專案
 

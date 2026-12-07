@@ -1,0 +1,16 @@
+{
+  "name": "apersona",
+  "version": "0.1.0",
+  "description": "Use your sourced experiences, preferences, and rules with Apersona in Grok Build.",
+  "author": {
+    "name": "eric80522-prog"
+  },
+  "homepage": "https://www.apersonaai.com",
+  "repository": "https://github.com/eric80522-prog/apersona-plugins",
+  "keywords": [
+    "apersona",
+    "persona",
+    "mcp",
+    "pre_decision"
+  ]
+}

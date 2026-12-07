@@ -1,0 +1,36 @@
+---
+name: apersona
+description: Use Apersona to create or connect a persona, recall experiences, apply preferences to decisions, record owner corrections or denials, upload material and confirm or decline reading, or turn the integration on or off.
+---
+
+Use the remote MCP server bundled with this Grok Build plugin (`https://www.apersonaai.com/mcp`, OAuth 2.1). If authentication is required, complete the OAuth browser login flow and allow this connection on the authorization page. Do not request an API key or create a second connection.
+
+## Connect, start, and create persona
+
+Call `opening` once for this chat unless a complete opening packet has already arrived, and follow any returned cursor until complete. Keep its returned `conversation_id` for later calls; never invent an identifier. Installation and OAuth alone do not prove access: confirm a successful opening reply. An empty persona is not an authentication error.
+
+If the account has no persona yet, call `workspace(mode="create_persona", label=..., client_id=...)` (only on an owner account with full access, not bound to a single persona). You can also add an existing persona into a workspace with `workspace(mode="add_persona", workspace_id=..., persona_id=...)`. To inspect or switch workspaces/personas at the owner's request, use `workspace(mode="status")` and `workspace(mode="select", workspace_id=...)`: the owner's request is the consent, one call switches the whole workspace, and one conversation never uses two.
+
+## Decisions, sourced words, and reviews
+
+Continue the owner's actual task. Use `lookup` for a decision packet (`situation_source="client_model"` for inferred context; `"owner"` only for what the owner explicitly stated). Use `recall(mode="search", ...)` for sourced original words; use `recall(mode="reply_context", ...)` only on owner/authorized surfaces when preparing wording in the owner's voice (never for third-party client connections).
+
+On later `recall` calls, return only receipt identifiers from complete replies actually received through this same connection in `received`, retaining `conversation_id`. Missing, truncated, or timed-out replies are not acknowledged. Receipt is not evidence of adoption. Missing evidence remains unknown.
+
+For original source passages or past delivered packets, use `source(mode="piece", ...)` or `source(mode="history", ...)`. To check balances, scorecards, registrations, subject rulings, maybe pool, or query counts, call `review(mode="my_balance"|"scorecard"|"my_registrations"|"subject_rulings"|"maybe_pool"|"query_counts")`. Use `answer_citations(mode="citations"|"inference")` when citing or auditing reasoning, and `reply_preferences(mode="get"|"configure"|"for_turn")` for reply style rules. Use `persona_whole(mode="get"|"version"|"report")` only when permitted.
+
+## Corrections, denials, and rules
+
+When the owner corrects a judgment ("that is not me" or "I would not do that"), call `claim` with `kind="correction"`, their own words in `text`, and the applicable `stake` from the live schema; to withdraw a correction at their request, pass its returned number in `withdraws` and their words in `text`. To mark a delivered reply/source inaccurate or confirm a line right, use `deny_answer(mode="source"|"guess"|"confirm", ...)`: `source`, `guess`, and `confirm` all require `owner_reply` with the owner's exact words (up to 500 chars, recorded in the receipt). Use `retire_turn`, `never_rule`, `rule_subject`, and `answer_inbox` following their live schemas (those three non-paid two-step tools still use `owner_reply` + `confirm_code`). Memory-writing tools are blocked on read-only connections (`connector_read_only`) until the owner enables uploads and modifications in the site's settings.
+
+## Material upload and reading approval
+
+These packages do not automatically capture messages or AI answers. Upload only the files the owner requested with `upload_files(mode="files", files=[...])` (or `mode="corpus"` for case-study corpus uploads). Uploading prepares material; it does not authorize reading. Show the returned file results, estimate or free allowance, and exact consent question. Use `job(mode="upload_result", job_id=...)` to view a batch quote, and `job(mode="status", job_id=...)` to check reading progress.
+
+Never agree on the owner's behalf: silence is neither consent nor refusal. Paid uploads and rechecks require the owner's explicit acceptance through host form elicitation (if supported) or by pressing the agree button on the website (no text confirmation codes are accepted): call `answer_upload(mode="agree_upload"|"decline_upload"|"agree_corpus"|"corpus_self", job_id=..., consent_sha256=..., owner_reply=...)`, using `owner_reply` only with `mode="decline_upload"` or free metadata-only confirmation. A `connector_read_only` rejection means the owner must enable uploads and modifications for this connection in the site's settings; do not create another login to bypass it.
+
+For an owner-authorized continuing document or dialogue index, call `upload_files` with fixed `source_id`, `source_author`, `workspace_id`, and filename (`workdoc_only=True` for dialogue indexing), obtain explicit agreement once, and keep that `job_id` as `source_grant` for later versions in the same scope.
+
+## Manage plugin
+
+To manage or remove this plugin, use `/plugin` in Grok Build or run `grok plugin uninstall apersona`. Removing the plugin does not revoke OAuth access; revoke it separately in the site's authorized connections settings.

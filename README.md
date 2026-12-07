@@ -1,6 +1,6 @@
-# Apersona 連接器與 Claude Code／Codex 外掛
+# Apersona 連接器與 Claude Code／Codex／Grok 外掛
 
-Apersona（https://www.apersonaai.com）把你本人的經驗與取捨，用在你正在做的真實任務上。這個庫提供遠端連接器、Claude Code 外掛與 Codex 原生外掛。
+Apersona（https://www.apersonaai.com）把你本人的經驗與取捨，用在你正在做的真實任務上。這個庫提供遠端連接器，以及 Claude Code、Codex、Antigravity、Gemini CLI 與 Grok Build 外掛。
 
 ## 連接器和外掛差在哪
 
@@ -15,7 +15,7 @@ Apersona（https://www.apersonaai.com）把你本人的經驗與取捨，用在�
 
 ## 安裝
 
-### Claude.ai、ChatGPT
+### Claude.ai、ChatGPT、Grok（`grok.com`／Grok Bot）
 
 照 [connector/README.md](connector/README.md) 加連接器，網址 `https://www.apersonaai.com/mcp`，登入按允許。
 
@@ -53,9 +53,12 @@ Apersona（https://www.apersonaai.com）把你本人的經驗與取捨，用在�
 
 純 MCP 可使用遠端 OAuth；需要開場與每輪提示時，另有隔離安裝腳本與排錯步驟，見 [Codex 接入說明](plugin/README.md)。Codex hook 沒有自動確認 recall 收件的已驗證事件契約；客戶端須沿同一 MCP 憑證回傳 `received`，不能用另一筆裝置登入代確認。
 
-### Antigravity／Gemini CLI
+### Antigravity／Gemini CLI／Grok Build
 
-下載本庫後，`plugin/antigravity` 與 `plugin/gemini` 分別是兩家的原生安裝根。都用遠端 MCP 與 OAuth，不用 API key；Antigravity 另有工具呼叫提示 hook，Gemini 使用 extension skill。安裝命令及限制見 [Google 接入說明](plugin/README.md#googleantigravity-與-gemini-cli-原生包)。
+下載本庫後，`plugin/antigravity`、`plugin/gemini` 與 `plugin/grok`（搭配 `.grok-plugin/marketplace.json`）分別是各家的原生安裝根。都用遠端 MCP 與 OAuth，不用 API key；Antigravity 與 Grok Build 另有注入工具呼叫指引的 hook，Gemini 使用 extension skill。安裝命令及限制見 [原生外掛說明](plugin/README.md#grok-build原生外掛)。
+
+    grok plugin marketplace add https://github.com/eric80522-prog/apersona-plugins.git
+    grok plugin install apersona@apersona --trust
 
 已驗 Antigravity manifest schema／hook JSON 契約，以及隔離 Gemini CLI 的 extension、skill 與 MCP 設定載入；尚未完成真人 OAuth 與首問。Gemini 安裝結尾曾出現 Windows libuv assertion，後續 list 命令成功，不能據此宣稱所有環境安裝全綠。
 
