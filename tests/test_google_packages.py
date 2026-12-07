@@ -1,6 +1,7 @@
 """Installable Google and Codex packages must stay isolated from device-login adapters and match the 23-tool API."""
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -112,6 +113,35 @@ def test_antigravity_guidance_skips_repeat_pre_invocation(tmp_path):
     )
     assert json.loads(result.stdout) == {}
     assert result.stderr == ""
+
+
+def test_antigravity_guidance_without_a_call_count_reminds_a_conversation_once(tmp_path):
+    """The host may send no `invocationNum`: PreInvocation then fired the reminder on every tool call."""
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    env = {**os.environ, "TMPDIR": str(temp), "TEMP": str(temp), "TMP": str(temp)}
+
+    def steps(conversation, event):
+        result = subprocess.run(
+            [sys.executable, str(PLUGIN / "antigravity/scripts/remind.py")],
+            input=json.dumps({"conversationId": conversation, "hookEventName": event}),
+            capture_output=True,
+            text=True,
+            env=env,
+            check=True,
+        )
+        assert result.stderr == ""
+        return len(json.loads(result.stdout).get("injectSteps", []))
+
+    assert steps("chat-a", "SessionStart") == 1
+    assert [steps("chat-a", "PreInvocation") for _ in range(3)] == [1, 0, 0]
+    assert steps("chat-b", "PreInvocation") == 1
+    assert "chat-a" not in "".join(path.name for path in temp.rglob("*"))
+    # A marker that cannot be written: no reminder rather than one on every call.
+    (folder,) = temp.iterdir()
+    shutil.rmtree(folder)
+    folder.write_text("", encoding="utf-8")
+    assert steps("chat-c", "PreInvocation") == 0
 
 
 def test_antigravity_set_site_switches_local_and_resets(tmp_path):

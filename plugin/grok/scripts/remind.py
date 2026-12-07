@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import sys
+import tempfile
 from typing import cast
 
 INPUT_ERRORS = (ValueError, OSError)
@@ -13,20 +16,42 @@ REMINDER = (
     "Apersona: if this chat has no complete opening packet, call this plugin's `opening` tool "
     "and follow its cursors; retain the returned `conversation_id`. If opening is already complete, "
     "do not fetch it again. If the account has no persona yet, call `workspace(mode=\"create_persona\")`. "
-    "Use `lookup` for judgment, `recall(mode=\"search\")` for sourced original words, and `review` for "
+    "Before weighing a trade-off, advising, or predicting what the owner would choose in the current situation, "
+    "call `lookup` first, even when you also want past experience; `recall(mode=\"search\")` is only for sourced "
+    "original words, quoted verbatim and never paraphrased inside quotation marks; `review` is for "
     "balance/scorecard/pools, following the live schemas. Acknowledge only complete `recall` receipts "
     "actually received through this connection. This is tool guidance, not the owner's opening packet or a capture record."
 )
+
+
+def _first_reminder(conversation: str) -> bool:
+    """True only for the first call of a conversation: an empty marker file named by the id's hash records it.
+
+    A marker that cannot be written answers False: a missing reminder costs less than one repeated on every call."""
+    owner = getattr(os, "getuid", lambda: "user")()
+    folder = os.path.join(tempfile.gettempdir(), f"apersona-reminded-{owner}")
+    name = hashlib.sha256(conversation.encode("utf-8")).hexdigest()
+    try:
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        os.close(os.open(os.path.join(folder, name), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+    except OSError:
+        return False
+    return True
 
 
 def _antigravity_output(fields: dict[str, object]) -> dict[str, object]:
     conversation = fields.get("conversationId")
     if not isinstance(conversation, str) or not conversation.strip():
         return {}
-    event = fields.get("hookEventName")
-    invocation = fields.get("invocationNum")
-    if event != "SessionStart" and isinstance(invocation, int) and not isinstance(invocation, bool) and invocation > 1:
-        return {}
+    if fields.get("hookEventName") != "SessionStart":
+        # PreInvocation fires on every model call: remind once. The host's count decides when it sends one;
+        # when it sends none, the marker does.
+        invocation = fields.get("invocationNum")
+        if isinstance(invocation, int) and not isinstance(invocation, bool):
+            if invocation > 1:
+                return {}
+        elif not _first_reminder(conversation):
+            return {}
     return {"injectSteps": [{"systemMessage": {"systemMessage": REMINDER}}]}
 
 
