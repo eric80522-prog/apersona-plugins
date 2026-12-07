@@ -1,0 +1,25 @@
+{
+  "name": "apersona",
+  "description": "Apersona：把本人的經驗與取捨用在他正在做的真實任務上。",
+  "owner": {
+    "name": "eric80522-prog"
+  },
+  "plugins": [
+    {
+      "name": "apersona",
+      "description": "在 Grok Build 透過遠端 MCP（OAuth）取開場包、查記憶與預決策，並由 SessionStart hook 注入工具指引。",
+      "category": "productivity",
+      "source": {
+        "type": "local",
+        "path": "./plugin/grok"
+      },
+      "homepage": "https://www.apersonaai.com",
+      "keywords": [
+        "apersona",
+        "persona",
+        "mcp",
+        "pre_decision"
+      ]
+    }
+  ]
+}

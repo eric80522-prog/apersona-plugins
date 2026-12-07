@@ -8,11 +8,12 @@
 
 認證用 OAuth 2.1，已上線。第一次連時會跳出登入頁，登入後按「允許」即可，不用貼金鑰。
 
-## Claude.ai、ChatGPT 與其他遠端 MCP 客戶端
+## Claude.ai、ChatGPT、Grok（Grok Bot）與其他遠端 MCP 客戶端
 
 1. 在客戶端新增自訂遠端 MCP，名稱填 `Apersona`，伺服器網址填上面的 `/mcp`。
-2. 認證選 OAuth。Apersona 支援動態用戶端註冊（DCR），不需要自行貼金鑰；按平台流程登入網站，選人格並由本人允許。
-3. 在對話中啟用這個連接器，先請 AI 呼叫 `opening`。之後沿用回覆中的 `conversation_id`；沒有 hook 不會自動開場。
+   - **Grok／Grok Bot（`grok.com`）**：於 `grok.com/connectors`（或團隊管理介面／對話中請 Grok Bot 新增遠端連接器）選擇 **Remote HTTPS / Custom MCP Connector**，填入 `https://www.apersonaai.com/mcp`。
+2. 認證選 OAuth。Apersona 支援動態用戶端註冊（DCR），不需要自行貼金鑰；按平台流程登入網站，選人格並由本人允許（純連接器預設為真唯讀，可在授權頁或網站設定開啟上傳與修改）。
+3. 在對話中啟用這個連接器，先請 AI 呼叫 `opening`。之後沿用回覆中的 `conversation_id`；沒有 hook 不會自動開場，也不會在每輪自動收錄原話。
 
 實際新增入口與可用範圍依平台版本、工作區權限及安全設定而異。ChatGPT 的官方說明見 [新增自訂 MCP](https://developers.openai.com/api/docs/guides/custom-mcp-server)；建立後仍需安裝並在對話使用，不以建立成功當作首次查詢已完成。
 

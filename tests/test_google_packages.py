@@ -44,7 +44,7 @@ def test_google_packages_use_host_native_remote_transport():
     assert not (PLUGIN / "gemini/hooks").exists()
 
 
-@pytest.mark.parametrize("platform", ["antigravity", "gemini", "codex"])
+@pytest.mark.parametrize("platform", ["antigravity", "gemini", "codex", "grok"])
 def test_skills_are_self_contained_and_match_current_tools(platform, tmp_path):
     installed = tmp_path / platform
     shutil.copytree(PLUGIN / platform, installed)
@@ -148,3 +148,42 @@ def test_antigravity_guidance_ignores_unrecognized_context(payload, tmp_path):
     )
     assert json.loads(result.stdout) == {}
     assert result.stderr == ""
+
+
+def test_grok_package_manifest_mcp_and_session_start_hook(tmp_path):
+    marketplace = json.loads((PLUGIN.parent / ".grok-plugin/marketplace.json").read_text(encoding="utf-8"))
+    assert marketplace["name"] == "apersona"
+    assert marketplace["plugins"][0]["source"] == {"type": "local", "path": "./plugin/grok"}
+    installed = tmp_path / "grok"
+    shutil.copytree(PLUGIN / "grok", installed)
+    manifest = json.loads((installed / ".grok-plugin/plugin.json").read_text(encoding="utf-8"))
+    assert manifest["name"] == "apersona"
+    mcp = json.loads((installed / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]["apersona"]
+    assert mcp == {"type": "http", "url": "https://www.apersonaai.com/mcp"}
+    assert (PLUGIN / "grok/scripts/remind.py").read_bytes() == (PLUGIN / "antigravity/scripts/remind.py").read_bytes()
+    hooks = json.loads((installed / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
+    assert "Stop" not in hooks
+    command = hooks["SessionStart"][0]["hooks"][0]["command"].replace("${GROK_PLUGIN_ROOT}", str(installed))
+    secret = "private-owner-input-do-not-echo"
+    result = subprocess.run(
+        command,
+        shell=True,
+        input=json.dumps({"sessionId": "grok-1", "hookEventName": "SessionStart", "prompt": secret}),
+        capture_output=True,
+        text=True,
+        cwd=installed,
+        check=True,
+    )
+    out = json.loads(result.stdout)["hookSpecificOutput"]
+    assert out["hookEventName"] == "SessionStart"
+    assert "opening" in out["additionalContext"]
+    assert secret not in result.stdout
+    bad = subprocess.run(
+        [sys.executable, str(installed / "scripts/remind.py"), "--host", "grok"],
+        input="{}",
+        capture_output=True,
+        text=True,
+        cwd=installed,
+        check=True,
+    )
+    assert json.loads(bad.stdout) == {}

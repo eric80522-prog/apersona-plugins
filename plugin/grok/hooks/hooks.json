@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${GROK_PLUGIN_ROOT}/scripts/remind.py\" --host grok",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

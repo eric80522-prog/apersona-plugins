@@ -28,5 +28,6 @@ def test_nothing_in_the_plugin_folder_names_the_private_repo_or_its_paths():
 
 
 def test_public_scripts_keep_python_3_9_syntax_even_when_developed_on_a_newer_python():
-    for script in (PLUGIN / "scripts").glob("*.py"):
-        ast.parse(script.read_text(encoding="utf-8"), filename=str(script), feature_version=(3, 9))
+    for script in sorted(PLUGIN.rglob("*.py")):
+        if "__pycache__" not in script.parts:
+            ast.parse(script.read_text(encoding="utf-8"), filename=str(script), feature_version=(3, 9))

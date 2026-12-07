@@ -19,6 +19,7 @@ PACKAGES = {
     "plugin/codex/": "plugin/codex/.codex-plugin/plugin.json",
     "plugin/gemini/": "plugin/gemini/gemini-extension.json",
     "plugin/antigravity/": "plugin/antigravity/.antigravity-plugin/plugin.json",
+    "plugin/grok/": "plugin/grok/.grok-plugin/plugin.json",
     "plugin/": "plugin/.claude-plugin/plugin.json",
 }
 
@@ -46,9 +47,13 @@ def main() -> int:
     failed = False
     for folder, count in sorted(changed.items()):
         manifest = PACKAGES[folder]
-        old = version(git("show", f"{base}:{manifest}"))
         with open(manifest, encoding="utf-8") as handle:
             new = version(handle.read())
+        exists = subprocess.run(["git", "cat-file", "-e", f"{base}:{manifest}"], check=False)
+        if exists.returncode != 0:
+            print(f"{folder} added ({count} files) at {'.'.join(map(str, new))}")
+            continue
+        old = version(git("show", f"{base}:{manifest}"))
         was, now = ".".join(map(str, old)), ".".join(map(str, new))
         if new > old:
             print(f"{folder} changed ({count} files) and its version goes {was} -> {now}")
