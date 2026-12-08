@@ -11,7 +11,7 @@ Discover this plugin's MCP tools. If authentication is required, use the host's 
 
 Call `opening` at the start of this conversation unless its complete packet has already arrived. Retain the returned `conversation_id` and use it for subsequent calls that accept it; do not invent one or reuse another chat's identifier. Follow returned opening cursors to finish the packet. A successful tool reply, rather than installation or an OAuth redirect alone, establishes that persona data is accessible.
 
-If the account has no persona yet, call `group(mode="create_persona", label=..., client_id=...)` (only on an owner account with full access, not bound to a single persona). When the owner asks to choose or change personas/groups, use `group(mode="status")` with that identifier and `group(mode="select", group_id=...)` with an authorized choice. A switch the owner asks for takes one call and replaces the conversation's group whole; one conversation never uses two. Groups do not expand the OAuth grant. Do not make group selection a prerequisite for an already usable default persona.
+If the workspace has no persona yet, call `group(mode="create_persona", label=..., client_id=...)` (only on an owner workspace grant with full access, not bound to a single persona). When the owner asks to choose or change personas/groups, use `group(mode="status")` with that identifier and `group(mode="select", group_id=...)` with an authorized choice. A switch the owner asks for takes one call and replaces the conversation's group whole; one conversation never uses two. Groups do not expand the OAuth grant. Do not make group selection a prerequisite for an already usable default persona.
 
 ## Answer the current task
 

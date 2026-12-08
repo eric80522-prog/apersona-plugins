@@ -9,7 +9,7 @@ Use the remote MCP server bundled with this Grok Build plugin (`https://www.aper
 
 Call `opening` once for this chat unless a complete opening packet has already arrived, and follow any returned cursor until complete. Keep its returned `conversation_id` for later calls; never invent an identifier. Installation and OAuth alone do not prove access: confirm a successful opening reply. An empty persona is not an authentication error.
 
-If the account has no persona yet, call `group(mode="create_persona", label=..., client_id=...)` (only on an owner account with full access, not bound to a single persona). You can also add an existing persona into a group with `group(mode="add_persona", group_id=..., persona_id=...)`. To inspect or switch groups/personas at the owner's request, use `group(mode="status")` and `group(mode="select", group_id=...)`: the owner's request is the consent, one call switches the whole group, and one conversation never uses two.
+If the workspace has no persona yet, call `group(mode="create_persona", label=..., client_id=...)` (only on an owner workspace grant with full access, not bound to a single persona). You can also add an existing persona into a group with `group(mode="add_persona", group_id=..., persona_id=...)`. To inspect or switch groups/personas at the owner's request, use `group(mode="status")` and `group(mode="select", group_id=...)`: the owner's request is the consent, one call switches the whole group, and one conversation never uses two.
 
 ## Decisions, sourced words, and reviews
 

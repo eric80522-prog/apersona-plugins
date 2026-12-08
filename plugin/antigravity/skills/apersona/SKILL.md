@@ -9,7 +9,7 @@ Use the MCP connection bundled with this Antigravity plugin. Its eager tools are
 
 Call `opening` once for this chat unless a complete opening packet has already arrived, and follow any returned cursor until complete. Keep its returned `conversation_id` for later calls; never invent an identifier. Installation and OAuth alone do not prove access: confirm a successful opening reply. An empty persona is not an authentication error.
 
-If the account has no persona yet, call `group(mode="create_persona", label=..., client_id=...)` (only on an owner account with full access, not bound to a single persona). To inspect or switch groups/personas at the owner's request, use `group(mode="status")` and `group(mode="select", group_id=...)`: the owner's request is the consent, one call switches the whole group, and one conversation never uses two. A usable default persona needs no group setup.
+If the workspace has no persona yet, call `group(mode="create_persona", label=..., client_id=...)` (only on an owner workspace grant with full access, not bound to a single persona). To inspect or switch groups/personas at the owner's request, use `group(mode="status")` and `group(mode="select", group_id=...)`: the owner's request is the consent, one call switches the whole group, and one conversation never uses two. A usable default persona needs no group setup.
 
 ## Decisions, sourced words, and reviews
 
