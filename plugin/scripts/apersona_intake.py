@@ -12,11 +12,13 @@ Standard library only, like the hooks: nothing of the product is installed on hi
                       said yes). A folder lists its first `MAX_FOLDER_FILES` files in sorted order; how many more
                       it holds is said, and they are not sent. The list is kept (`plan.json`) for `send`.
 - `--ai ask`          the same, for his AI conversation records on this machine instead of a folder, found in one go:
-                      Claude Code's main conversations (`claude_conversations`) and the Codex
+                      Claude Code's main conversations (`claude_conversations`), the Codex
                       sessions a person typed in (`~/.codex/sessions`, by the rollout's first line,
-                      `apersona_hook.session_source`; `codex exec` and subagents are not sent), each as it is; an
-                      `.apersonaignore` in either place is kept. Printed as how many and how large per tool, not file
-                      by file. `--ai` then stands for the folder in every command below.
+                      `apersona_hook.session_source`; `codex exec` and subagents are not sent) and the Antigravity
+                      conversations a person typed in (`antigravity_conversations`; one an agent sent off is not
+                      sent), each as it is; an `.apersonaignore` in any of those places is kept. Printed as how
+                      many and how large per tool, not file by file. `--ai` then stands for the folder in every
+                      command below.
 - `send`              after his yes to sending the list: those files exactly (one changed since `ask` stops it), with
                       secrets dropped from every text file on this machine first; every other word goes as written
                       (上傳前換代號 was retired). A .docx or .pdf goes as it is (the site drops its secrets), and a
@@ -81,7 +83,7 @@ from pathlib import Path
 from typing import cast
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from apersona_ignore import Walk, unread_sentence  # noqa: E402
+from apersona_ignore import Walk, left_out_sentence, unread_sentence  # noqa: E402
 from apersona_mask import redact_json, redact_secrets  # noqa: E402
 from apersona_projects import with_project  # noqa: E402
 from apersona_safe import (  # noqa: E402
@@ -162,36 +164,84 @@ def write_json(path: Path, value: object) -> None:
     os.replace(str(temporary), str(path))
 
 
-def claude_conversations() -> tuple[list[Path], int, list[tuple[str, str]]]:
-    """The main conversations Claude Code keeps on this machine, how many an `.apersonaignore` there (or the
-    always-excluded names) left out, and the folders (in full, why) left out whole because their rule file could not
-    be used; a subagent's file lives one folder deeper and is not one."""
+def claude_conversations() -> tuple[list[Path], Walk]:
+    """The main conversations Claude Code keeps on this machine, and the walk that found them (what an
+    `.apersonaignore` there or the always-excluded names left out); a subagent's file lives one folder deeper and is
+    not one."""
     root = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
     walk = Walk(root, {".jsonl"})
-    unread = [(str(root if folder == "." else root / folder), why) for folder, why in walk.rules_unread]
-    return [root / relative for relative in walk.files if relative.count("/") == 1], walk.left_out, unread
+    return [root / relative for relative in walk.files if relative.count("/") == 1], walk
 
 
-def ai_records() -> tuple[list[tuple[str, Path]], list[tuple[str, str]], int, list[tuple[str, str]]]:
+#: where Antigravity keeps each conversation's own record, under its folder in `antigravity_root()`
+ANTIGRAVITY_TRANSCRIPT = Path(".system_generated") / "logs" / "transcript.jsonl"
+#: the first step of a conversation a person typed in (an agent's sends off with a system message instead)
+ANTIGRAVITY_TYPED = "USER_INPUT"
+
+
+def antigravity_root() -> Path:
+    "Antigravity's conversations on this machine, one folder each (`brain/<conversation id>`)."
+    return Path.home() / ".gemini" / "antigravity" / "brain"
+
+
+def antigravity_conversations() -> tuple[list[Path], list[tuple[str, str]], Walk | None]:
+    """The Antigravity conversations a person typed in, kept on this machine; (file, why) for each that is not one (an
+    agent sent it off); and the walk over their folders (an `.apersonaignore` there leaves a conversation out whole),
+    `None` when Antigravity keeps none here. The record sits in a hidden folder, so it is looked for in each
+    conversation folder the walk took, never by the walk itself."""
+    root = antigravity_root()
+    if not root.is_dir():
+        return [], [], None
+    walk = Walk(root, set())
+    found: list[Path] = []
+    held: list[tuple[str, str]] = []
+    for folder in walk.folders:
+        path = root / folder / ANTIGRAVITY_TRANSCRIPT
+        if "/" in folder or path.is_symlink() or not path.is_file():
+            continue
+        if _first_step(path) == ANTIGRAVITY_TYPED:
+            found.append(path)
+        else:
+            held.append((str(path), "不是本人親手打的 Antigravity 對話（代理派出的），不送"))
+    return found, held, walk
+
+
+def _first_step(path: Path) -> str:
+    "The kind (`type`) of a conversation record's first step; empty when it cannot be read."
+    try:
+        with path.open(encoding="utf-8") as stream:
+            first = json.loads(stream.readline())
+    except (OSError, ValueError):
+        return ""
+    return str(first.get("type") or "") if isinstance(first, dict) else ""
+
+
+def ai_records() -> tuple[list[tuple[str, Path]], list[tuple[str, str]], list[tuple[Path, Walk]]]:
     """His AI conversation records on this machine: (which tool, file) for each to send, (file, why) for each that is
-    not, how many the ignore rules left out, and the folders (in full, why) left out whole because their rule file
-    could not be used."""
+    not, and each walk (its folder, then the walk) that found them: what the ignore rules left out there, and the
+    folders left out whole because their rule file could not be used."""
     import apersona_codex  # beside this file: where Codex keeps its sessions
     import apersona_hook
 
-    claude, left_out, unread = claude_conversations()
+    claude, claude_walk = claude_conversations()
     found = [("Claude Code", path) for path in claude]
-    held: list[tuple[str, str]] = []
+    walks = [(claude_walk.root, claude_walk)]
     root = apersona_codex.codex_home() / "sessions"
     walk = Walk(root, {".jsonl"})
+    walks.append((root, walk))
+    held: list[tuple[str, str]] = []
     for relative in walk.files:
         path = root / relative
         if apersona_hook.session_source({"transcript_path": str(path)}) in apersona_hook.CODEX_INTERACTIVE:
             found.append(("Codex", path))
         else:
             held.append((str(path), "不是本人親手打的 Codex 對話（codex exec 或子代理），不送"))
-    unread += [(str(root if folder == "." else root / folder), why) for folder, why in walk.rules_unread]
-    return found, held, left_out + walk.left_out, unread
+    antigravity, not_typed, antigravity_walk = antigravity_conversations()
+    found += [("Antigravity", path) for path in antigravity]
+    held += not_typed
+    if antigravity_walk is not None:
+        walks.append((antigravity_walk.root, antigravity_walk))
+    return found, held, walks
 
 
 def ai_work() -> Path:
@@ -273,10 +323,10 @@ def multipart(fields: list[tuple[str, str]], files: list[tuple[str, bytes]]) -> 
     return b"".join(out), f"multipart/form-data; boundary={boundary}"
 
 
-def file_keys(work: Path, relatives: "list[str]") -> "dict[str, str]":
-    """Each file's own key, kept in the work folder (`FILE_KEYS`) and made the first time the file is sent: random, never
-    taken from its path or name, the same for every later version of it (the site's `fileKey`). A list that cannot be
-    read starts again, and the files are new to the site once more."""
+def file_keys(work: Path, relatives: list[str]) -> dict[str, str]:
+    """Each file's own key, kept in the work folder (`FILE_KEYS`) and made the first time the file is sent: random,
+    never taken from its path or name, the same for every later version of it (the site's `fileKey`). A list that
+    cannot be read starts again, and the files are new to the site once more."""
     path = work / FILE_KEYS
     try:
         kept: object = json.loads(path.read_text(encoding="utf-8"))
@@ -505,7 +555,7 @@ def too_broad(folder: Path, count: int) -> str:
 def per_tool(rows: list[dict[str, object]], tools: dict[str, str], held: list[tuple[str, str]]) -> list[str]:
     "His AI records as `ask` lists them: how many and how large per tool (they run to hundreds), and why not sent."
     lines: list[str] = []
-    for tool in ("Claude Code", "Codex"):
+    for tool in ("Claude Code", "Codex", "Antigravity"):
         mine = [int(cast(int, r["size"])) for r in rows if tools[str(r["path"])] == tool]
         lines.append(f"- {tool} 對話：{len(mine)} 份（{size_text(sum(mine))}），原檔照送，秘密先在這台遮掉")
     reasons: dict[str, int] = {}
@@ -535,7 +585,10 @@ def ask(folder: Path | None, work: Path, large: bool) -> int:
     private_dir(work)
     if folder is None:
         base = Path.home().resolve()
-        records, held, left_out, unread = ai_records()
+        records, held, walks = ai_records()
+        left_out = sum(walk.left_out for _, walk in walks)
+        folders_left_out = sum(walk.folders_left_out for _, walk in walks)
+        unread = [(str(root if f == "." else root / f), why) for root, walk in walks for f, why in walk.rules_unread]
         beyond = 0
         tools = {
             str(path.resolve().relative_to(base)) if base in path.resolve().parents else str(path.resolve()): tool
@@ -544,7 +597,8 @@ def ask(folder: Path | None, work: Path, large: bool) -> int:
     else:
         base, held = folder.resolve(), []
         walk = Walk(folder, SUFFIXES)
-        tools, left_out, unread = dict.fromkeys(walk.files[:MAX_FOLDER_FILES], ""), walk.left_out, walk.rules_unread
+        tools, unread = dict.fromkeys(walk.files[:MAX_FOLDER_FILES], ""), walk.rules_unread
+        left_out, folders_left_out = walk.left_out, walk.folders_left_out
         beyond = len(walk.files) - MAX_FOLDER_FILES
         broad = too_broad(folder, len(walk.files))
         if broad and not large:
@@ -573,6 +627,7 @@ def ask(folder: Path | None, work: Path, large: bool) -> int:
             "files": rows,
             "held": held,
             "left_out": left_out,
+            "folders_left_out": folders_left_out,
             "rules_unread": unread,
         },
     )
@@ -583,8 +638,8 @@ def ask(folder: Path | None, work: Path, large: bool) -> int:
     else:
         lines += [f"- {r['path']}（{size_text(int(cast(int, r['size'])))}）" for r in rows]
         lines += [f"- 不送：{path}：{why}" for path, why in held]
-    if left_out:
-        lines.append(f"照 .gitignore／.apersonaignore、捷徑與一律不讀的檔，排除了 {left_out} 份，不送")
+    if kept := left_out_sentence(left_out, folders_left_out):
+        lines.append(kept)
     if unread:
         lines.append(unread_sentence(unread))
     if beyond > 0:
@@ -675,8 +730,9 @@ def send(work: Path, me: list[str], take: list[str] | None = None, purpose: str 
         answers.append(patiently(posting, "上傳"))
     write_json(work / "uploads.json", {"answers": answers, "consent": None})
     left_out = 0 if take else int(cast(int, plan.get("left_out") or 0))
+    folders_left_out = 0 if take else int(cast(int, plan.get("folders_left_out") or 0))
     unread = [(str(f), str(why)) for f, why in cast("list[list[object]]", plan.get("rules_unread") or [])]
-    print(said(answers, local, held, left_out, rules_unread=[] if take else unread))
+    print(said(answers, local, held, left_out, folders_left_out, rules_unread=[] if take else unread))
     if plan.get("ai") is True:
         drop_copies(work, answers)
     return 0
@@ -709,6 +765,7 @@ def said(
     local: dict[str, str],
     held: list[tuple[str, str]],
     left_out: int,
+    folders_left_out: int,
     rules_unread: list[tuple[str, str]] | None = None,
 ) -> str:
     """What the site found, summed over the batches, each file by its path here, as the site's data; then the
@@ -742,8 +799,8 @@ def said(
         if files and len(files) != len(local):
             lines.append(f"注意：本機送出 {len(local)} 份，網站只回報收到 {len(files)} 份；對不上的請回報給開發者")
     lines += [f"- 沒送：{path}：{reason}" for path, reason in held]
-    if left_out:
-        lines.append(f"照 .gitignore／.apersonaignore、捷徑與一律不讀的檔，排除了 {left_out} 份，沒有送")
+    if kept := left_out_sentence(left_out, folders_left_out):
+        lines.append(kept)
     if rules_unread:
         lines.append(unread_sentence(rules_unread))
     if deleted:
@@ -935,7 +992,9 @@ def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="apersona_intake.py")
     parser.add_argument("--folder", type=Path, help="素材資料夾（send、consent、status、cancel 用來找它的工作資料夾）")
     parser.add_argument("--work", type=Path, help="改用別的本機工作資料夾（預設 ~/.apersona/intake/<資料夾雜湊>）")
-    parser.add_argument("--ai", action="store_true", help="不給資料夾：送這台的 Claude Code 與 Codex 對話紀錄")
+    parser.add_argument(
+        "--ai", action="store_true", help="不給資料夾：送這台的 Claude Code、Codex 與 Antigravity 對話紀錄"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
     asking = commands.add_parser("ask", help="只在本機列出要送哪些檔、幾份、多大；什麼都不送")
     asking.add_argument("folder", type=Path, nargs="?", help="素材資料夾；用 --ai 時不給")
@@ -957,7 +1016,9 @@ def _main(argv: list[str] | None = None) -> int:
     )
     answer = commands.add_parser("consent")
     answer.add_argument("answer", choices=("yes", "no", "rules"))
-    answer.add_argument("--words", default="", help="不花錢補登時本人親口說的那一句；花錢的同意只在網站按；AI 不能代為同意")
+    answer.add_argument(
+        "--words", default="", help="不花錢補登時本人親口說的那一句；花錢的同意只在網站按；AI 不能代為同意"
+    )
     answer.add_argument("--keep-going", action="store_true", help="本人對「今天已經花了…要繼續嗎？」說要繼續")
     commands.add_parser("status")
     commands.add_parser("cancel")

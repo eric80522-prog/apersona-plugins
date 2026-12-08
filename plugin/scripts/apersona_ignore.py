@@ -212,18 +212,21 @@ def is_ignored(parts: tuple[str, ...], is_dir: bool, levels: list[tuple[tuple[st
 
 
 class Walk:
-    """What a folder holds that is to be read, and how many files were left out. `files` are paths from the folder, in
-    sorted order, of the kinds `suffixes` names, none hidden (a dot in front of any piece); `left_out` counts those
-    kinds of files that the rules or the always-list kept out, folders left out counted file by file. `rules_unread`
-    lists (folder from the chosen one, `.` for it, why) of each folder left out whole because its rule file is there
-    but unusable (`RuleProblem`), its files in `left_out` too, or because it could not be listed (`FOLDER_UNREAD`),
-    its files never seen and so not counted."""
+    """What a folder holds that is to be read, and what was left out. `files` are paths from the folder, in sorted
+    order, of the kinds `suffixes` names, none hidden (a dot in front of any piece); `folders` the folders walked into,
+    the same way. `left_out` counts those kinds of files that the rules or the always-list kept out one by one;
+    `folders_left_out` counts the folders they kept out whole, which are never walked into, so their files are not
+    counted (a `node_modules` of a hundred thousand files costs one look, not a hundred thousand). `rules_unread` lists
+    (folder from the chosen one, `.` for it, why) of each folder left out whole because its rule file is there but
+    unusable (`RuleProblem`) or because it could not be listed (`FOLDER_UNREAD`); those are named, not counted."""
 
     def __init__(self, root: Path, suffixes: frozenset[str] | set[str]) -> None:
         self.root = root
         self.suffixes = suffixes
         self.files: list[str] = []
+        self.folders: list[str] = []
         self.left_out = 0
+        self.folders_left_out = 0
         self.rules_unread: list[tuple[str, str]] = []
         self._enter(root, (), [])
 
@@ -231,9 +234,10 @@ class Walk:
         "Read a folder's rules, then walk it; when its rules cannot be known, leave it out whole and say why."
         rules, problem = _load(folder)
         if problem is None:
+            if parts:
+                self.folders.append("/".join(parts))
             self._visit(folder, parts, [*levels, (parts, rules)])
             return
-        self.left_out += self._count(folder)
         self.rules_unread.append(("/".join(parts) or ".", problem.value))
 
     def _visit(self, folder: Path, parts: tuple[str, ...], levels: list[tuple[tuple[str, ...], list[Rule]]]) -> None:
@@ -253,7 +257,7 @@ class Walk:
             is_dir = entry.is_dir(follow_symlinks=False)
             if is_dir:
                 if entry.name in ALWAYS_DIRS or is_ignored(below, True, levels):
-                    self.left_out += self._count(Path(entry.path))
+                    self.folders_left_out += 1  # pruned here: never walked into just to count what it holds
                 else:
                     self._enter(Path(entry.path), below, levels)
                 continue
@@ -264,10 +268,11 @@ class Walk:
             else:
                 self.files.append("/".join(below))
 
-    def _count(self, folder: Path) -> int:
-        "Files of the kinds read inside a folder that is left out whole (hidden pieces skipped, as everywhere)."
-        total = 0
-        for _, folders, names in os.walk(folder):
-            folders[:] = sorted(f for f in folders if not f.startswith("."))
-            total += sum(1 for n in names if not n.startswith(".") and Path(n).suffix.lower() in self.suffixes)
-        return total
+
+def left_out_sentence(files: int, folders: int) -> str:
+    "What the rules kept back, in the owner's words; empty when nothing was."
+    if not files and not folders:
+        return ""
+    kept = [f"略過 {folders} 個資料夾（整個不送，不進去數裡面有幾份）"] * bool(folders)
+    kept += [f"排除 {files} 份檔案"] * bool(files)
+    return "照 .gitignore／.apersonaignore、捷徑與一律不讀的規則，" + "、".join(kept) + "，都沒有送"

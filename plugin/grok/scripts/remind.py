@@ -15,44 +15,51 @@ INPUT_ERRORS = (ValueError, OSError)
 REMINDER = (
     "Apersona: if this chat has no complete opening packet, call this plugin's `opening` tool "
     "and follow its cursors; retain the returned `conversation_id`. If opening is already complete, "
-    "do not fetch it again. If the account has no persona yet, call `workspace(mode=\"create_persona\")`. "
+    'do not fetch it again. If the account has no persona yet, call `workspace(mode="create_persona")`. '
     "Before weighing a trade-off, advising, or predicting what the owner would choose in the current situation, "
-    "call `lookup` first, even when you also want past experience; `recall(mode=\"search\")` is only for sourced "
+    'call `lookup` first, even when you also want past experience; `recall(mode="search")` is only for sourced '
     "original words, quoted verbatim and never paraphrased inside quotation marks; `review` is for "
     "balance/scorecard/pools, following the live schemas. Acknowledge only complete `recall` receipts "
-    "actually received through this connection. This is tool guidance, not the owner's opening packet or a capture record."
+    "actually received through this connection. "
+    "This is tool guidance, not the owner's opening packet or a capture record."
 )
 
 
-def _first_reminder(conversation: str) -> bool:
-    """True only for the first call of a conversation: an empty marker file named by the id's hash records it.
-
-    A marker that cannot be written answers False: a missing reminder costs less than one repeated on every call."""
+def _first_reminder(conversation: str) -> bool | None:
+    """Whether this is the conversation's first reminder: an empty marker file named by the id's hash records it.
+    True when this call made the marker, False when it was already there, None when it cannot be written."""
     owner = getattr(os, "getuid", lambda: "user")()
     folder = os.path.join(tempfile.gettempdir(), f"apersona-reminded-{owner}")
     name = hashlib.sha256(conversation.encode("utf-8")).hexdigest()
     try:
         os.makedirs(folder, mode=0o700, exist_ok=True)
-        os.close(os.open(os.path.join(folder, name), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
     except OSError:
+        return None
+    try:
+        os.close(os.open(os.path.join(folder, name), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+    except FileExistsError:
         return False
+    except OSError:
+        return None
     return True
 
 
 def _antigravity_output(fields: dict[str, object]) -> dict[str, object]:
+    """One reminder a conversation. SessionStart and the first PreInvocation both arrive as it starts, in the same
+    turn: whichever comes first reminds and the marker silences the other. PreInvocation fires on every model call,
+    so a later call (`invocationNum` over 1) is quiet without a look at the marker. When the marker cannot be written,
+    SessionStart, which fires once by itself, still reminds; PreInvocation does not, since it would remind on every
+    call."""
     conversation = fields.get("conversationId")
     if not isinstance(conversation, str) or not conversation.strip():
         return {}
-    if fields.get("hookEventName") != "SessionStart":
-        # PreInvocation fires on every model call: remind once. The host's count decides when it sends one;
-        # when it sends none, the marker does.
-        invocation = fields.get("invocationNum")
-        if isinstance(invocation, int) and not isinstance(invocation, bool):
-            if invocation > 1:
-                return {}
-        elif not _first_reminder(conversation):
-            return {}
-    return {"injectSteps": [{"systemMessage": {"systemMessage": REMINDER}}]}
+    invocation = fields.get("invocationNum")
+    if isinstance(invocation, int) and not isinstance(invocation, bool) and invocation > 1:
+        return {}
+    first = _first_reminder(conversation)
+    if first or (first is None and fields.get("hookEventName") == "SessionStart"):
+        return {"injectSteps": [{"systemMessage": {"systemMessage": REMINDER}}]}
+    return {}
 
 
 def _grok_output(fields: dict[str, object]) -> dict[str, object]:

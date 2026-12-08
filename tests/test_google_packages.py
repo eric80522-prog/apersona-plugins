@@ -61,8 +61,10 @@ def test_skills_are_self_contained_and_match_current_tools(platform, tmp_path):
         assert not re.search(rf"(?:`{renamed}`|\b{renamed}\()", text), (
             f"unmerged tool call {renamed} found in {platform} SKILL.md"
         )
-    for expected in ('workspace(mode="create_persona"', 'recall(mode="search"', 'answer_upload(', 'job('):
+    for expected in ('workspace(mode="create_persona"', 'recall(mode="search"', "answer_upload(", "job("):
         assert expected in text, f"missing {expected} in {platform} SKILL.md"
+    if platform != "codex":  # the server refuses `deny_answer(mode="confirm")` without the owner's words too
+        assert re.search(r"`confirm`[^.]* require `owner_reply`", text), f"confirm without owner_reply in {platform}"
 
 
 @pytest.mark.parametrize("event", ["SessionStart", "PreInvocation"])
@@ -75,8 +77,11 @@ def test_installed_antigravity_guidance_does_not_expose_input(event, tmp_path):
     target = (installed / "scripts/remind.py").resolve()
     assert target.is_relative_to(installed.resolve())
     secret = "private-owner-input-do-not-echo"
+    temp = tmp_path / "temp"
+    temp.mkdir()
     result = subprocess.run(
         [sys.executable, str(target)],
+        env={**os.environ, "TMPDIR": str(temp), "TEMP": str(temp), "TMP": str(temp)},
         input=json.dumps(
             {
                 "conversationId": "chat-a",
@@ -115,16 +120,17 @@ def test_antigravity_guidance_skips_repeat_pre_invocation(tmp_path):
     assert result.stderr == ""
 
 
-def test_antigravity_guidance_without_a_call_count_reminds_a_conversation_once(tmp_path):
-    """The host may send no `invocationNum`: PreInvocation then fired the reminder on every tool call."""
+def test_antigravity_guidance_reminds_a_conversation_once(tmp_path):
+    """Regressions: with no `invocationNum` PreInvocation fired the reminder on every tool call; with one, SessionStart
+    and the first PreInvocation both fired it, two copies in the conversation's first turn."""
     temp = tmp_path / "temp"
     temp.mkdir()
     env = {**os.environ, "TMPDIR": str(temp), "TEMP": str(temp), "TMP": str(temp)}
 
-    def steps(conversation, event):
+    def steps(conversation, event, **more: object):
         result = subprocess.run(
             [sys.executable, str(PLUGIN / "antigravity/scripts/remind.py")],
-            input=json.dumps({"conversationId": conversation, "hookEventName": event}),
+            input=json.dumps({"conversationId": conversation, "hookEventName": event, **more}),
             capture_output=True,
             text=True,
             env=env,
@@ -134,14 +140,18 @@ def test_antigravity_guidance_without_a_call_count_reminds_a_conversation_once(t
         return len(json.loads(result.stdout).get("injectSteps", []))
 
     assert steps("chat-a", "SessionStart") == 1
-    assert [steps("chat-a", "PreInvocation") for _ in range(3)] == [1, 0, 0]
-    assert steps("chat-b", "PreInvocation") == 1
+    assert steps("chat-a", "PreInvocation", invocationNum=1) == 0
+    assert [steps("chat-a", "PreInvocation") for _ in range(3)] == [0, 0, 0]
+    assert [steps("chat-b", "PreInvocation") for _ in range(3)] == [1, 0, 0]
+    assert steps("chat-b", "SessionStart") == 0
     assert "chat-a" not in "".join(path.name for path in temp.rglob("*"))
-    # A marker that cannot be written: no reminder rather than one on every call.
+    # A marker that cannot be written: PreInvocation stays quiet rather than remind on every call; SessionStart,
+    # which fires once by itself, still reminds.
     (folder,) = temp.iterdir()
     shutil.rmtree(folder)
     folder.write_text("", encoding="utf-8")
     assert steps("chat-c", "PreInvocation") == 0
+    assert steps("chat-c", "SessionStart") == 1
 
 
 def test_antigravity_set_site_switches_local_and_resets(tmp_path):
