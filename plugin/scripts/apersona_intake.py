@@ -749,9 +749,15 @@ def drop_copies(work: Path, answers: list[dict[str, object]]) -> None:
     print("送出的對話複本已從本機刪掉。")
 
 
+def upload_stage(receipt: dict[str, object]) -> str:
+    if receipt.get("workdoc") is True:
+        return str(receipt.get("answer") or "waiting")
+    return str(receipt.get("stage") or "")
+
+
 def _agreeable(answers: list[dict[str, object]]) -> list[dict[str, object]]:
     "The batches with a sentence to agree to: not one holding only parts he deleted (nothing in it is read)."
-    return [a for a in answers if a.get("consentSha256") and not a.get("heldOnly")]
+    return [a for a in answers if a.get("consentSha256") and upload_stage(a) in ("waiting", "credit_wait")]
 
 
 def into_line(answers: list[dict[str, object]]) -> list[str]:
@@ -765,7 +771,7 @@ def said(
     local: dict[str, str],
     held: list[tuple[str, str]],
     left_out: int,
-    folders_left_out: int,
+    folders_left_out: int = 0,
     rules_unread: list[tuple[str, str]] | None = None,
 ) -> str:
     """What the site found, summed over the batches, each file by its path here, as the site's data; then the
@@ -883,6 +889,10 @@ def _uploads(work: Path) -> dict[str, object]:
     record = cast("dict[str, object]", found) if isinstance(found, dict) else {}
     if not record.get("answers"):
         raise RefusedError("還沒有送過檔：先跑 ask")
+    # Receipts saved locally before the server sent stages are still available for consent.
+    for a in cast("list[dict[str, object]]", record["answers"]):
+        if "stage" not in a and not a.get("workdoc"):
+            a["stage"] = "held_only" if a.get("heldOnly") else "waiting"
     return record
 
 
@@ -911,14 +921,15 @@ def consent(work: Path, yes: bool, rules_only: bool = False, words: str = "", ke
         return 0
     agreed: list[str] = []
     for a in answers if rules_only else _agreeable(answers):
-        body: dict[str, object] = {**who(persona), "jobId": a["jobId"], "consentSha256": a["consentSha256"]}
-        body |= {"ownerReply": words, "keepGoing": keep_going}
+        body: dict[str, object] = {**who(persona), "jobId": a["jobId"], "ownerReply": words, "keepGoing": keep_going}
         if rules_only:
             offered = a.get("rulesOnly")
             if not isinstance(offered, dict):
                 print(f"{a['jobId']}：這批沒有你對 AI 講的話，不能只整理規矩；沒有回答它")
                 continue
             body |= {"consentSha256": cast("dict[str, object]", offered).get("consentSha256"), "depth": "rules"}
+        else:
+            body["consentSha256"] = a["consentSha256"]
         reply = patiently(partial(post_json, site, FILES_CONSENT_PATH, key, body), "同意")
         if reply.get("message"):
             print(fenced(str(reply["message"])))
@@ -932,16 +943,27 @@ def consent(work: Path, yes: bool, rules_only: bool = False, words: str = "", ke
     return 0
 
 
+AGREED_STAGES = frozenset(("agreed", "running", "done", "stopped", "failed"))
+
+
 def status(work: Path) -> int:
     "`status`: where each batch's read stands, and which file is which under the random names the site shows."
     site, persona, key = options()
     for a in cast("list[dict[str, object]]", _uploads(work)["answers"]):
         query = {**who(persona), "job": str(a["jobId"])}
         now = patiently(partial(get, site, FILES_PATH, key, query), "查進度")
-        if not now.get("agreed"):
+        stage = upload_stage(now)
+        if stage == "waiting":
             print(fenced(f"{a['jobId']}：還沒同意"))
+        elif stage in ("credit_wait", "held_only", "declined"):
+            print(fenced(f"{a['jobId']}：{now['message']}"))
         else:
-            print(fenced(f"{a['jobId']}：{now.get('state')}，已讀 {now.get('done')}／{now.get('total')} 段"))
+            progress = (
+                f"，已讀 {now['done']}／{now['total']} 段"
+                if now.get("total") is not None and now.get("done") is not None
+                else ""
+            )
+            print(fenced(f"{a['jobId']}：{stage}{progress}"))
     mapping = read_json(work / "files.json")
     if isinstance(mapping, dict) and mapping:
         print("檔名對照（網站上看到的名字 ＝ 本機檔）：")
@@ -958,7 +980,8 @@ def agreed_on_site(
     agreed: list[str] = []
     for a in answers:
         query = {**who(persona), "job": str(a["jobId"])}
-        if patiently(partial(get, site, FILES_PATH, key, query), "查進度").get("agreed"):
+        receipt = patiently(partial(get, site, FILES_PATH, key, query), "查進度")
+        if upload_stage(receipt) in AGREED_STAGES:
             agreed.append(str(a["jobId"]))
     return agreed
 
