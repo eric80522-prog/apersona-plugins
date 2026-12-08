@@ -50,7 +50,7 @@ Claude Code 開新對話會自動拿開場包。需要相關記憶時，助理�
 
 ## Google：Antigravity 與 Gemini CLI 原生包
 
-`antigravity/` 與 `gemini/` 是兩個獨立安裝根，各自帶遠端 MCP（23 支整合工具，含首次以帳號級授權建立人格的 `workspace(mode="create_persona")`）與接入 skill，不載入上層 Claude hooks，也不需要 API key 或第二次裝置碼登入。Antigravity 另帶只輸出工具指引的 SessionStart／PreInvocation hook，需要可執行的 `python3`（Python 3.9 以上）；Gemini 包不需要 Python。先取得公開包並進入外掛目錄：
+`antigravity/` 與 `gemini/` 是兩個獨立安裝根，各自帶遠端 MCP（23 支整合工具，含首次以帳號級授權建立人格的 `group(mode="create_persona")`）與接入 skill，不載入上層 Claude hooks，也不需要 API key 或第二次裝置碼登入。Antigravity 另帶只輸出工具指引的 SessionStart／PreInvocation hook，需要可執行的 `python3`（Python 3.9 以上）；Gemini 包不需要 Python。先取得公開包並進入外掛目錄：
 
     git clone https://github.com/eric80522-prog/apersona-plugins.git
     cd apersona-plugins/plugin
@@ -72,7 +72,7 @@ Gemini CLI 安裝：
 
 重新啟動 Gemini CLI，於對話內執行 `/mcp auth apersona` 完成 OAuth。若只要手動 MCP、不安裝 extension，替代接法是 `gemini mcp add --transport http apersona https://www.apersonaai.com/mcp`，之後用相同 `/mcp auth apersona`；不要兩條都裝。既有 settings.json 的同名伺服器會優先於 extension，接錯時先核對 `/mcp` 顯示的來源。
 
-兩者首次都可說「用 Apersona 幫我處理這件事」。成功須實際收到 `opening` 封包，接著沿用回傳的 `conversation_id` 呼叫 `lookup`／`recall(mode="search")`，再以來源回答目前任務。需要切換工作區或建第一個人格時呼叫 `workspace`（`status`／`select`／`create_persona`），授權失效時重新驗證同一連線；只有安裝成功、OAuth 跳轉或空泛回答不算驗收。後續 `recall.received` 只能回報同一連線完整收到的收件識別。
+兩者首次都可說「用 Apersona 幫我處理這件事」。成功須實際收到 `opening` 封包，接著沿用回傳的 `conversation_id` 呼叫 `lookup`／`recall(mode="search")`，再以來源回答目前任務。需要切換分組或建第一個人格時呼叫 `group`（`status`／`select`／`create_persona`），授權失效時重新驗證同一連線；只有安裝成功、OAuth 跳轉或空泛回答不算驗收。後續 `recall.received` 只能回報同一連線完整收到的收件識別。
 
 Antigravity 的 SessionStart／首輪 PreInvocation 只以 `systemMessage` 注入簡短工具呼叫指引，不發網路請求、不讀 transcript、不儲存使用者輸入；不是已取回本人的開場包，同一段對話的 PreInvocation 只提醒一次：宿主沒給 `invocationNum` 時，在系統暫存目錄留一個以對話識別雜湊命名的空白標記檔來記，寫不進去就不再提醒。沒有 Stop handler，因此不攔截停止。Gemini 包沒有 hook。Antigravity `lastUserInput` 是最新輸入，`invocationNum` 是模型呼叫次數（實測不一定會給），不能當穩定的人類輪次；已有手動接線的 Antigravity 使用者可用 `python3 scripts/apersona_opening.py run --platform antigravity --event SessionStart`，開場由本機裝置登入取得。停用或移除請用宿主的外掛管理；Gemini 可用 `gemini extensions disable apersona`／`gemini extensions uninstall apersona`。移除外掛不等於撤銷 OAuth，需在網站「授權裝置與連線」另行撤銷。
 

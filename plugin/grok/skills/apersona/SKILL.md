@@ -9,7 +9,7 @@ Use the remote MCP server bundled with this Grok Build plugin (`https://www.aper
 
 Call `opening` once for this chat unless a complete opening packet has already arrived, and follow any returned cursor until complete. Keep its returned `conversation_id` for later calls; never invent an identifier. Installation and OAuth alone do not prove access: confirm a successful opening reply. An empty persona is not an authentication error.
 
-If the account has no persona yet, call `workspace(mode="create_persona", label=..., client_id=...)` (only on an owner account with full access, not bound to a single persona). You can also add an existing persona into a workspace with `workspace(mode="add_persona", workspace_id=..., persona_id=...)`. To inspect or switch workspaces/personas at the owner's request, use `workspace(mode="status")` and `workspace(mode="select", workspace_id=...)`: the owner's request is the consent, one call switches the whole workspace, and one conversation never uses two.
+If the account has no persona yet, call `group(mode="create_persona", label=..., client_id=...)` (only on an owner account with full access, not bound to a single persona). You can also add an existing persona into a group with `group(mode="add_persona", group_id=..., persona_id=...)`. To inspect or switch groups/personas at the owner's request, use `group(mode="status")` and `group(mode="select", group_id=...)`: the owner's request is the consent, one call switches the whole group, and one conversation never uses two.
 
 ## Decisions, sourced words, and reviews
 
@@ -35,7 +35,7 @@ These packages do not automatically capture messages or AI answers. Upload only 
 
 Never agree on the owner's behalf: silence is neither consent nor refusal. Paid uploads and rechecks require the owner's explicit acceptance through host form elicitation (if supported) or by pressing the agree button on the website (no text confirmation codes are accepted): call `answer_upload(mode="agree_upload"|"decline_upload"|"agree_corpus"|"corpus_self", job_id=..., consent_sha256=..., owner_reply=...)`, using `owner_reply` only with `mode="decline_upload"` or free metadata-only confirmation. A `connector_read_only` rejection means the owner must enable uploads and modifications for this connection in the site's settings; do not create another login to bypass it.
 
-For an owner-authorized continuing document or dialogue index, call `upload_files` with fixed `source_id`, `source_author`, `workspace_id`, and filename (`workdoc_only=True` for dialogue indexing), obtain explicit agreement once, and keep that `job_id` as `source_grant` for later versions in the same scope.
+For an owner-authorized continuing document or dialogue index, call `upload_files` with fixed `source_id`, `source_author`, `group_id`, and filename (`workdoc_only=True` for dialogue indexing), obtain explicit agreement once, and keep that `job_id` as `source_grant` for later versions in the same scope.
 
 ## Manage plugin
 

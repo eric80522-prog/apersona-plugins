@@ -20,6 +20,7 @@ REMOVED_TOOLS = (
     "define_skill_pack",
 )
 RENAMED_TOOLS = (
+    "workspace",
     "workspace_status",
     "select_workspace",
     "agree_upload",
@@ -61,7 +62,7 @@ def test_skills_are_self_contained_and_match_current_tools(platform, tmp_path):
         assert not re.search(rf"(?:`{renamed}`|\b{renamed}\()", text), (
             f"unmerged tool call {renamed} found in {platform} SKILL.md"
         )
-    for expected in ('workspace(mode="create_persona"', 'recall(mode="search"', "answer_upload(", "job("):
+    for expected in ('group(mode="create_persona"', 'recall(mode="search"', "answer_upload(", "job("):
         assert expected in text, f"missing {expected} in {platform} SKILL.md"
     # the server refuses `deny_answer(mode="confirm")` without the owner's words too
     assert re.search(r"`confirm`[^.]* requires? `owner_reply`", text), f"confirm without owner_reply in {platform}"
