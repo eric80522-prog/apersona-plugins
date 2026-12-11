@@ -15,11 +15,11 @@ INPUT_ERRORS = (ValueError, OSError)
 REMINDER = (
     "Apersona: if this chat has no complete opening packet, call this plugin's `opening` tool "
     "and follow its cursors; retain the returned `conversation_id`. If opening is already complete, "
-    'do not fetch it again. If the workspace has no persona yet, call `group(mode="create_persona")`. '
+    'do not fetch it again. If the workspace has no persona yet, call `workspace(mode="create_persona")`. '
     "Before weighing a trade-off, advising, or predicting what the owner would choose in the current situation, "
     'call `lookup` first, even when you also want past experience; `recall(mode="search")` is only for sourced '
-    "original words, quoted verbatim and never paraphrased inside quotation marks; `review` is for "
-    "balance/scorecard/pools, following the live schemas. Acknowledge only complete `recall` receipts "
+    "original words, quoted verbatim and never paraphrased inside quotation marks; `workspace` is for "
+    "personas, uploads, balance and scorecard, following the live schemas. Acknowledge only complete `recall` receipts "
     "actually received through this connection. "
     "This is tool guidance, not the owner's opening packet or a capture record."
 )

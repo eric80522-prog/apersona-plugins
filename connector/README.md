@@ -8,6 +8,19 @@
 
 認證用 OAuth 2.1，已上線。第一次連時會跳出登入頁，登入後按「允許」即可，不用貼金鑰。
 
+連上後只有六支工具，各支的動作用 `mode` 分（`claim` 用 `kind`）：
+
+| 工具 | 做什麼 | 載入 |
+|---|---|---|
+| `opening` | 對話開場拿生效的規矩、紅線與未結往來 | 一開始就載入 |
+| `lookup` | 問現在這個處境他會怎麼選 | 一開始就載入 |
+| `recall` | 找原話（`search`、`reply_context`）、查出處與交付全文（`piece`、`history`）、列最近的判讀（`decisions`） | 一開始就載入 |
+| `inbox` | 看只有本人答得了的題（`list`），轉述本人的回答（`answer`） | 用到才載入 |
+| `claim` | 記本人的規矩、更正、否認、回覆偏好與事後回報（`kind` 分種類） | 用到才載入 |
+| `workspace` | 人格與分組、上傳與進度、花費與計分卡 | 用到才載入 |
+
+舊的工具名（例如 `source`、`report_outcome`、`upload_files`）已經併進這六支，再叫會回 `unknown_tool`。
+
 ## Claude.ai、ChatGPT、Grok（Grok Bot）與其他遠端 MCP 客戶端
 
 1. 在客戶端新增自訂遠端 MCP，名稱填 `Apersona`，伺服器網址填上面的 `/mcp`。

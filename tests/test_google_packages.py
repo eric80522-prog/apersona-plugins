@@ -1,4 +1,4 @@
-"""Installable Google and Codex packages must stay isolated from device-login adapters and match the 23-tool API."""
+"""Installable Google and Codex packages must stay isolated from device-login adapters and match the six-tool API."""
 
 import json
 import os
@@ -19,15 +19,31 @@ REMOVED_TOOLS = (
     "read_skill_source",
     "define_skill_pack",
 )
+#: tools folded into the six (each now refused as `unknown_tool`): a skill must never call one
 RENAMED_TOOLS = (
-    "workspace",
     "workspace_status",
     "select_workspace",
-    "agree_upload",
-    "decline_upload",
-    "upload_result",
     "delivery_history",
+    "group",
+    "my_decisions",
+    "source",
+    "answer_citations",
+    "report_outcome",
+    "deny_answer",
+    "retire_turn",
+    "never_rule",
+    "answer_inbox",
+    "rule_subject",
+    "upload_files",
+    "answer_upload",
+    "job",
+    "reply_preferences",
+    "review",
+    "persona_whole",
+    "learned",
+    "maybe_recheck",
 )
+SIX = ("opening", "lookup", "recall", "inbox", "claim", "workspace")
 
 
 def test_google_packages_use_host_native_remote_transport():
@@ -59,13 +75,20 @@ def test_skills_are_self_contained_and_match_current_tools(platform, tmp_path):
     for removed in REMOVED_TOOLS:
         assert removed not in text, f"removed tool {removed} found in {platform} SKILL.md"
     for renamed in RENAMED_TOOLS:
-        assert not re.search(rf"(?:`{renamed}`|\b{renamed}\()", text), (
+        assert not re.search(rf"(?:`{renamed}`|(?<![\w.]){renamed}\()", text), (
             f"unmerged tool call {renamed} found in {platform} SKILL.md"
         )
-    for expected in ('group(mode="create_persona"', 'recall(mode="search"', "answer_upload(", "job("):
+    for expected in (
+        'workspace(mode="create_persona"',
+        'recall(mode="search"',
+        'workspace(mode="decline_upload"',
+        'workspace(mode="job_status"',
+        'claim(kind="deny_source"|"deny_guess"|"confirm_answer"',
+    ):
         assert expected in text, f"missing {expected} in {platform} SKILL.md"
-    # the server refuses `deny_answer(mode="confirm")` without the owner's words too
-    assert re.search(r"`confirm`[^.]* requires? `owner_reply`", text), f"confirm without owner_reply in {platform}"
+    assert all(f"`{tool}`" in text for tool in SIX), f"not all six tools named in {platform} SKILL.md"
+    # the server refuses `claim(kind="confirm_answer")` without the owner's words too
+    assert re.search(r"`confirm_answer`[^.]* requires? `owner_reply`", text), f"confirm without owner_reply in {platform}"
 
 
 @pytest.mark.parametrize("event", ["SessionStart", "PreInvocation"])

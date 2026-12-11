@@ -15,7 +15,7 @@ Claude Code 的 `PostToolUse` 只從成功、完整的 Apersona recall 工具結
 
 這條接法已以隔離本機服務與 Python 3.9 驗證；Claude Code 真平台的事件格式、更新後掛載與重連仍需實機驗收，不能把本機模擬當作已驗收。事件契約依 [Claude Code hooks 文件](https://code.claude.com/docs/en/hooks)。
 
-Claude.ai／ChatGPT／Grok 這類純連接器（只加遠端 MCP、你的電腦上沒有我們的 hook）：加 `https://www.apersonaai.com/mcp`，登入按允許即可。授權頁預設只給「查詢與回報」的真唯讀權限：只能問你的人格、查詢、看裁定／計分卡／收件匣與回報採用結果，不會跨對話改寫你的規矩或否認記憶。要讓它在對話中更正或否認記憶、上傳素材、改回覆長短設定、刪除一輪，在授權頁另外勾「也讓它上傳資料與修改」。沒勾的連接器叫 `claim`、`deny_answer`、`upload_files` 這類工具會被擋，回一句白話（`connector_read_only`）說明到網站「設定」頁的「授權裝置與連線」按「開啟…的上傳與修改」；那裡隨時能開或關。本機工具（Claude Code、Codex、Cursor 這類有 hook 的）按允許就是全開，不用勾。這個分別是看登記時的轉址網址（本機位址＝有 hook），不是看工具自稱的名字；這個範圍上線前授權的裝置維持原有權限。
+Claude.ai／ChatGPT／Grok 這類純連接器（只加遠端 MCP、你的電腦上沒有我們的 hook）：加 `https://www.apersonaai.com/mcp`，登入按允許即可。授權頁預設只給「查詢與回報」的真唯讀權限：只能問你的人格、查詢、看裁定／計分卡／收件匣與回報採用結果，不會跨對話改寫你的規矩或否認記憶。要讓它在對話中更正或否認記憶、上傳素材、改回覆長短設定、刪除一輪，在授權頁另外勾「也讓它上傳資料與修改」。沒勾的連接器叫 `claim` 的寫入種類、`inbox(mode="answer")`、`workspace(mode="upload_files")` 這類寫入模式會被擋，回一句白話（`connector_read_only`）說明到網站「設定」頁的「授權裝置與連線」按「開啟…的上傳與修改」；那裡隨時能開或關。本機工具（Claude Code、Codex、Cursor 這類有 hook 的）按允許就是全開，不用勾。這個分別是看登記時的轉址網址（本機位址＝有 hook），不是看工具自稱的名字；這個範圍上線前授權的裝置維持原有權限。
 
 ## 開場與記憶
 
@@ -50,7 +50,7 @@ Claude Code 開新對話會自動拿開場包。需要相關記憶時，助理�
 
 ## Google：Antigravity 與 Gemini CLI 原生包
 
-`antigravity/` 與 `gemini/` 是兩個獨立安裝根，各自帶遠端 MCP（23 支整合工具，含首次以帳號級授權建立人格的 `group(mode="create_persona")`）與接入 skill，不載入上層 Claude hooks，也不需要 API key 或第二次裝置碼登入。Antigravity 另帶只輸出工具指引的 SessionStart／PreInvocation hook，需要可執行的 `python3`（Python 3.9 以上）；Gemini 包不需要 Python。先取得公開包並進入外掛目錄：
+`antigravity/` 與 `gemini/` 是兩個獨立安裝根，各自帶遠端 MCP（6 支工具：`opening`、`lookup`、`recall` 預先載入，`inbox`、`claim`、`workspace` 按需探索；含首次以帳號級授權建立人格的 `workspace(mode="create_persona")`）與接入 skill，不載入上層 Claude hooks，也不需要 API key 或第二次裝置碼登入。Antigravity 另帶只輸出工具指引的 SessionStart／PreInvocation hook，需要可執行的 `python3`（Python 3.9 以上）；Gemini 包不需要 Python。先取得公開包並進入外掛目錄：
 
     git clone https://github.com/eric80522-prog/apersona-plugins.git
     cd apersona-plugins/plugin
