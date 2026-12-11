@@ -761,7 +761,7 @@ def _agreeable(answers: list[dict[str, object]]) -> list[dict[str, object]]:
 
 
 def into_line(answers: list[dict[str, object]]) -> list[str]:
-    "「送進人格：…」 when his account has more than one persona (the site then names it, `into`); none otherwise."
+    "「送進人格：…」 when his workspace has more than one persona (the site then names it, `into`); none otherwise."
     into = sorted({str(a["into"]) for a in answers if a.get("into")})
     return ["送進人格：" + "、".join(into)] if into else []
 
