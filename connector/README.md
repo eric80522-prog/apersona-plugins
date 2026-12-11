@@ -17,6 +17,23 @@
 
 實際新增入口與可用範圍依平台版本、工作區權限及安全設定而異。ChatGPT 的官方說明見 [新增自訂 MCP](https://developers.openai.com/api/docs/guides/custom-mcp-server)；建立後仍需安裝並在對話使用，不以建立成功當作首次查詢已完成。
 
+## Anthropic Duet、Meta Muse、Gemini 網頁版、Cursor
+
+這幾個平台的入口名稱不同，填的東西一樣：
+
+| 平台 | 在哪裡加（依平台方案開放） | 填什麼 |
+|---|---|---|
+| Anthropic Duet | 自訂連接器（Custom Connectors） | 網址填 `https://www.apersonaai.com/mcp`，認證選 OAuth |
+| Meta Muse | 自訂連接器（Custom Connectors） | 同上 |
+| Gemini 網頁版／App | 自訂應用（Custom Apps） | 同上 |
+| Cursor | 設定檔 `~/.cursor/mcp.json`（或專案的 `.cursor/mcp.json`） | `{"mcpServers": {"apersona": {"url": "https://www.apersonaai.com/mcp"}}}` |
+
+- 不用貼金鑰：第一次連時平台會自己註冊（DCR）、跳出 Apersona 登入頁，本人選人格並按「允許」。
+- 預設只能查不能改；要讓它上傳或修改，在授權頁勾選，或之後到網站的「已連線」切換。平台只要求唯讀（`owner:read`）時，就算勾了也只給唯讀；`offline_access`、`openid` 這類額外範圍不影響權限，續約憑證一律會發。
+- 平台只先用 GET 探測、或只找 `/.well-known/openid-configuration` 也可以：沒登入時一律回 401 並指出登入資料在哪，登入頁照樣會跳出來。
+
+這些平台的入口是否對你的帳號開放，依平台方案與工作區設定而定；Apersona 這一側的協定流程（探索、動態註冊、PKCE 授權、續約、初始化與工具呼叫）已在測試環境逐家模擬跑過，但不代表每個平台都已完成實機驗收。
+
 遠端 MCP 與本機外掛的裝置登入是獨立授權。收件確認須由取得 recall 回覆的同一憑證，帶該回覆的 `conversation_id` 與 `received`；不能由另一台裝置代確認。這裡列的是服務已支援的協定流程，不代表每個平台皆完成實機驗收。
 
 ## Claude Code
