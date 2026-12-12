@@ -1,0 +1,5 @@
+interface:
+  display_name: "Apersona"
+  short_description: "帶著本人的經驗與取捨，回答正在做的事"
+  icon_small: "./assets/logo.png"
+  icon_large: "./assets/logo.png"

@@ -1,6 +1,6 @@
 {
   "name": "apersona",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "用本人的經驗、取捨與原話回答正在做的事。",
   "author": {
     "name": "eric80522-prog"
@@ -14,6 +14,10 @@
     "shortDescription": "帶著本人的經驗與取捨，回答正在做的事",
     "defaultPrompt": [
       "接上我的 Apersona，用我的經驗幫我處理現在這件事。"
-    ]
+    ],
+    "websiteURL": "https://www.apersonaai.com",
+    "composerIcon": "./skills/apersona/assets/logo.png",
+    "logo": "./skills/apersona/assets/logo.png",
+    "logoDark": "./skills/apersona/assets/logo.png"
   }
 }
