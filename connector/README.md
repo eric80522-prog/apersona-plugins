@@ -8,14 +8,14 @@
 
 認證用 OAuth 2.1，已上線。第一次連時會跳出登入頁，登入後按「允許」即可，不用貼金鑰。
 
-連上後只有六支工具，各支的動作用 `mode` 分（`claim` 用 `kind`）：
+最多六支工具，依你當下的權限顯示。各支的動作用 `mode` 分（`claim` 用 `kind`）：
 
 | 工具 | 做什麼 | 載入 |
 |---|---|---|
 | `opening` | 對話開場拿生效的規矩、紅線與未結往來 | 一開始就載入 |
 | `lookup` | 問現在這個處境他會怎麼選 | 一開始就載入 |
 | `recall` | 找原話（`search`、`reply_context`）、查出處與交付全文（`piece`、`history`）、列最近的判讀（`decisions`） | 一開始就載入 |
-| `inbox` | 看只有本人答得了的題（`list`），轉述本人的回答（`answer`） | 用到才載入 |
+| `inbox` | 看只有本人答得了的題（`list`），轉述本人的回答（`answer`）、查經授權的獨立決議（`decisions`） | 用到才載入 |
 | `claim` | 記本人的規矩、更正、否認、回覆偏好與事後回報（`kind` 分種類） | 用到才載入 |
 | `workspace` | 人格與分組、上傳與進度、花費與計分卡 | 用到才載入 |
 
@@ -25,7 +25,7 @@
 
 1. 在客戶端新增自訂遠端 MCP，名稱填 `Apersona`，伺服器網址填上面的 `/mcp`。
    - **Grok／Grok Bot（`grok.com`）**：於 `grok.com/connectors`（或團隊管理介面／對話中請 Grok Bot 新增遠端連接器）選擇 **Remote HTTPS / Custom MCP Connector**，填入 `https://www.apersonaai.com/mcp`。
-2. 認證選 OAuth。Apersona 支援動態用戶端註冊（DCR），不需要自行貼金鑰；按平台流程登入網站，選人格並由本人允許（純連接器預設為真唯讀，可在授權頁或網站設定開啟上傳與修改）。
+2. 認證選 OAuth。Apersona 支援動態用戶端註冊（DCR），不需要自行貼金鑰；按平台流程登入網站，選人格並由本人允許（純連接器預設查詢與回報，可在授權頁或網站設定開啟上傳與修改）。
 3. 在對話中啟用這個連接器，先請 AI 呼叫 `opening`。之後沿用回覆中的 `conversation_id`；沒有 hook 不會自動開場，也不會在每輪自動收錄原話。
 
 實際新增入口與可用範圍依平台版本、工作區權限及安全設定而異。ChatGPT 的官方說明見 [新增自訂 MCP](https://developers.openai.com/api/docs/guides/custom-mcp-server)；建立後仍需安裝並在對話使用，不以建立成功當作首次查詢已完成。
@@ -42,7 +42,7 @@
 | Cursor | 設定檔 `~/.cursor/mcp.json`（或專案的 `.cursor/mcp.json`） | `{"mcpServers": {"apersona": {"url": "https://www.apersonaai.com/mcp"}}}` |
 
 - 不用貼金鑰：第一次連時平台會自己註冊（DCR）、跳出 Apersona 登入頁，本人選人格並按「允許」。
-- 預設只能查不能改；要讓它上傳或修改，在授權頁勾選，或之後到網站的「已連線」切換。平台只要求唯讀（`owner:read`）時，就算勾了也只給唯讀；`offline_access`、`openid` 這類額外範圍不影響權限，續約憑證一律會發。
+- 預設允許查詢，依角色可回報引用原句與事後結果；要讓它上傳或修改，在授權頁勾選，或之後到網站的「已連線」切換。平台只要求唯讀（`owner:read`）時，也只開放查詢與授權範圍內的回報；`offline_access`、`openid` 這類額外範圍不影響權限，續約憑證一律會發。
 - 平台只先用 GET 探測、或只找 `/.well-known/openid-configuration` 也可以：沒登入時一律回 401 並指出登入資料在哪，登入頁照樣會跳出來。
 
 這些平台的入口是否對你的帳號開放，依平台方案與工作區設定而定；Apersona 這一側的協定流程（探索、動態註冊、PKCE 授權、續約、初始化與工具呼叫）已在測試環境逐家模擬跑過，但不代表每個平台都已完成實機驗收。
@@ -56,3 +56,13 @@
     claude mcp add --transport http apersona https://www.apersonaai.com/mcp
 
 想在 Claude Code 開新對話時自動取開場包，可安裝 [Claude Code 外掛](../README.md)。使用 Codex CLI 的人可以另外設定[每輪提示](../plugin/README.md)。
+
+<a id="task"></a>
+## 給 AI 的任務指南
+
+1. 沿用可用的連線。請本人完成登入，別索取憑證。以當下工具清單為準。開場有回覆才算接通。查無依據與沒有權限要分開說，直接接續原題。
+2. 只有本人經驗會改變答案時才查判讀。只送必要情境，找原話用 `recall`。查過去的判讀用 `recall(mode="decisions")`。單純翻譯或算數直接做。
+3. 查本人逐案分享的決議用 `inbox(mode="decisions", contract=1)`。只能使用本連線仍可見的版本與範圍。換工具、改版或撤權後重查，不能拿舊副本補出缺少的資料。決議不授予執行權。
+4. 本人要求且工具支援才用 `submit_decision` 提案。獨立決議寫入帶 `contract=1` 和唯一 `key`，重送同一件沿用。確認或撤回用 `decide` 或 `withdraw_decision`，核對版本、範圍、本人原話與網站該題確認碼。回報結果用 `report_decision`。工具不支援就停在草稿，不改用一般答題或長期規矩。
+5. **不要自動送回 AI 建議。** 只有原連線有上傳與修改權限、已登記且尚未回報結果時，才可由本人逐次選送。本人在網站「決策紀錄」展開該輪，貼上要留下的建議與理由，在瀏覽器產生確認碼。本人交付該碼後，原 AI 才可送 `claim(kind="advice", turn_id=…, text=…, confirm_code=…)`。只送核准文字，絕不送整段對話。不同用途的碼不通用。沒有此操作或無法確認時保持未送。
+6. 若本人想公開分享，另寫草稿。只用核准公開的材料，分開原本做法、卡點、實際嘗試、結果、限制及重做方式。附一張「情境 → 條件 → 改變 → 行動」圖，標明示範或實測。移除識別碼、私人引句和內部連結，交本人核對，不代發。

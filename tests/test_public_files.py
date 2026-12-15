@@ -4,29 +4,57 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
+import subprocess
 from pathlib import Path
 
 PLUGIN = Path(__file__).parents[1] / "plugin"
 LISTING_ICON = PLUGIN / ".claude-plugin" / "icon.png"
 CODEX_ICON = PLUGIN / "codex/skills/apersona/assets/logo.png"
-#: names that only mean something inside the private product repo, and the install line that needs its key
-PRIVATE = re.compile(
-    r"Eric|PRD|AGENTS(?!\.md)|研究庫|產品庫|persona_framework|git\+ssh|v5\.0|M3-\d|機台|src/apersona|plugin/bin"
+ROOT = PLUGIN.parent
+# Only report paths or commit IDs, never matching content. Private product identifiers
+# are checked separately by the service that consumes this package.
+SENSITIVE = re.compile(
+    rb"/(?:Users|home)/[^/\s]+/|git\+ssh://|git@[a-zA-Z0-9_.-]+:|"
+    rb"-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----|"
+    rb"(?:AKIA|ASIA)[A-Z0-9]{16}|github_pat_[A-Za-z0-9_]{25,}|gh[pousr]_[A-Za-z0-9]{30,}|"
+    rb"sk-[A-Za-z0-9_-]{30,}|xox[baprs]-[A-Za-z0-9-]{25,}|"
+    rb"postgres(?:ql)?(?:\+\w+)?://[^\s/]+:[^\s/]+@|"
+    rb"(?:src|migrations)/[a-z_]+/[a-z_]+/"
 )
+PRIVATE_FILE = re.compile(r"(?:^|/)\.env(?:\.|$)|\.(?:sql|dump|sqlite3?|db|pem|key|log|jsonl|zip)$", re.I)
 
 
-def public_files() -> list[Path]:
-    return [p for p in sorted(PLUGIN.rglob("*")) if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"]
+def git(*args: str) -> bytes:
+    return subprocess.check_output(["git", *args], cwd=ROOT)
 
 
-def test_nothing_in_the_plugin_folder_names_the_private_repo_or_its_paths():
-    found = {
-        p.relative_to(PLUGIN).as_posix(): sorted(set(PRIVATE.findall(p.read_text(encoding="utf-8"))))
-        for p in public_files()
-        if p not in (LISTING_ICON, CODEX_ICON)
-    }
-    assert {name: hits for name, hits in found.items() if hits} == {}
+def test_public_tree_and_new_commits_do_not_publish_private_material():
+    assert SENSITIVE.search(b"ghp_" + b"x" * 36)
+    assert SENSITIVE.search(b"/Users/" + b"example/private")
+    assert PRIVATE_FILE.search("data/backup.sql")
+    paths = git("ls-files", "-z").decode().split("\0")
+    found = []
+    for name in filter(None, paths):
+        path = ROOT / name
+        if path.is_symlink() and not path.resolve().is_relative_to(ROOT):
+            found.append(name)
+        elif PRIVATE_FILE.search(name) or SENSITIVE.search(name.encode()) or SENSITIVE.search(path.read_bytes()):
+            found.append(name)
+    base = os.environ.get("PUBLIC_CHECK_BASE")
+    if base and base.strip("0"):
+        for commit in git("rev-list", f"{base}..HEAD").decode().splitlines():
+            # Check the additions of every commit, including files removed before the final tree.
+            message = git("show", "-s", "--format=%B", commit)
+            patch = git("show", "--format=", "--no-ext-diff", "--no-color", "--unified=0", commit)
+            added = b"\n".join(line for line in patch.splitlines() if line.startswith(b"+"))
+            if SENSITIVE.search(message) or SENSITIVE.search(added) or any(
+                PRIVATE_FILE.search(line[6:]) for line in patch.decode(errors="replace").splitlines()
+                if line.startswith("+++ b/")
+            ):
+                found.append(commit)
+    assert not found, found
 
 
 def test_public_scripts_keep_python_3_9_syntax_even_when_developed_on_a_newer_python():

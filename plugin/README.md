@@ -7,7 +7,7 @@
 
 Claude Code 不會自己更新第三方外掛庫的外掛（官方預設只有 Anthropic 自己的庫自動更新）。要自動更新：在 Claude Code 打 `/plugin`，到 Marketplaces 分頁選 `apersona`，選 Enable auto-update。沒打開時手動更新：`claude plugin marketplace update apersona`，再 `claude plugin update apersona@apersona`，重開 Claude Code。外掛比網站要的舊時，開場包第一行會寫「〈外掛有新版〉」；太舊的網站不接，回 `plugin_too_old`。
 
-裝完先在 Claude Code 打 `/apersona:login`，照畫面上的網址與代碼到瀏覽器按「允許」（裝置碼登入，開場包的 hook 靠它）。授權頁會印出這台連到的人格名稱（帳號有好幾個人格時可以選），並寫明：只有這台電腦上的外掛，用你的帳號做查詢、回報、上傳與修改，別人不能用。
+裝完先在 Claude Code 打 `/apersona:login`，照畫面上的網址與代碼到瀏覽器按「允許」（裝置碼登入，開場包的 hook 靠它）。授權頁會印出這台連到的人格名稱（帳號有好幾個人格時可以選），請核對這筆連線的權限再允許。工具呼叫會傳送參數，請勿放入秘密。
 
 0.2.3 起，Claude Code 外掛內的 MCP 工具與 hook 共用這次裝置登入。外掛用本機 Python 標準函式庫將 stdio JSON-RPC 轉送到網站 `/mcp`，不另開第二筆 OAuth 授權。登入存在這台的 `~/.apersona/plugin-credentials.json`（資料夾 700、檔案 600；Windows 沿用資料夾權限）。沒登入時 hook 不擋提問，MCP 回覆需要先登入；已安裝舊版者更新外掛後重新開啟 Claude Code，讓它重新載入 MCP 設定。
 
@@ -15,13 +15,13 @@ Claude Code 的 `PostToolUse` 只從成功、完整的 Apersona recall 工具結
 
 這條接法已以隔離本機服務與 Python 3.9 驗證；Claude Code 真平台的事件格式、更新後掛載與重連仍需實機驗收，不能把本機模擬當作已驗收。事件契約依 [Claude Code hooks 文件](https://code.claude.com/docs/en/hooks)。
 
-Claude.ai／ChatGPT／Grok 這類純連接器（只加遠端 MCP、你的電腦上沒有我們的 hook）：加 `https://www.apersonaai.com/mcp`，登入按允許即可。授權頁預設只給「查詢與回報」的真唯讀權限：只能問你的人格、查詢、看裁定／計分卡／收件匣與回報採用結果，不會跨對話改寫你的規矩或否認記憶。要讓它在對話中更正或否認記憶、上傳素材、改回覆長短設定、刪除一輪，在授權頁另外勾「也讓它上傳資料與修改」。沒勾的連接器叫 `claim` 的寫入種類、`inbox(mode="answer")`、`workspace(mode="upload_files")` 這類寫入模式會被擋，回一句白話（`connector_read_only`）說明到網站「設定」頁的「授權裝置與連線」按「開啟…的上傳與修改」；那裡隨時能開或關。本機工具（Claude Code、Codex、Cursor 這類有 hook 的）按允許就是全開，不用勾。這個分別是看登記時的轉址網址（本機位址＝有 hook），不是看工具自稱的名字；這個範圍上線前授權的裝置維持原有權限。
+純連接器使用遠端 MCP 與 OAuth。預設可查詢，依角色可回報引用原句與事後結果。上傳資料或修改記憶須另開「上傳與修改」。AI 建議另需本人在網站決策紀錄逐輪核對文字並交付確認碼。詳見[操作指南](../connector/README.md#task)。
 
 ## 開場與記憶
 
 Claude Code 開新對話會自動拿開場包。需要相關記憶時，助理使用 `recall`，判讀用 `lookup`。Codex CLI 用下方的可選 hooks 取開場與每輪提示。Cursor 若需要自動開場，用 `python plugin/scripts/apersona_opening.py install`，重開後生效；仍可獨立用遠端 MCP＋OAuth。
 
-開場 hook 只帶對話識別和專案雜湊，向網站取開場資料。用 `/apersona:off` 停用，`/apersona:on` 恢復，可只對目前專案操作。開發工具見 [Apersona 輔助開發外掛](https://github.com/eric80522-prog/apersona-dev-plugin)。
+開場 hook 只帶對話識別和專案雜湊，向網站取開場資料。用 `/apersona:off` 停用，`/apersona:on` 恢復，可只對目前專案操作。
 
 ## 送資料夾：`/apersona:read <素材資料夾>`
 

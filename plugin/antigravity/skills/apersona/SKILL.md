@@ -11,13 +11,13 @@ The server has exactly six tools. `opening`, `lookup`, and `recall` are loaded u
 
 Call `opening` once for this chat unless a complete opening packet has already arrived, and follow any returned cursor until complete. Keep its returned `conversation_id` for later calls; never invent an identifier. Installation and OAuth alone do not prove access: confirm a successful opening reply. An empty persona is not an authentication error.
 
-If the workspace has no persona yet, call `workspace(mode="create_persona", label=..., client_id=...)` (only on an owner workspace grant with full access, not bound to a single persona). To inspect or switch groups/personas at the owner's request, use `workspace(mode="status")` and `workspace(mode="select", workspace_id=...)`: the owner's request is the consent, one call switches the whole group, and one conversation never uses two. A usable default persona needs no group setup.
+If the workspace has no persona yet and the owner asks to create one, call `workspace(mode="create_persona", label=..., client_id=...)` (only on an owner workspace grant with full access, not bound to a single persona). To inspect or switch groups/personas at the owner's request, use `workspace(mode="status")` and `workspace(mode="select", workspace_id=...)`: the owner's request is the consent, one call switches the whole group, and one conversation never uses two. A usable default persona needs no group setup.
 
 ## Decisions, sourced words, and reviews
 
 Continue the owner's actual task. Use `lookup` for a decision packet (`situation_source="client_model"` for inferred context; `"owner"` only for what the owner explicitly stated). Use `recall(mode="search", ...)` for sourced original words; use `recall(mode="reply_context", ...)` only on owner/authorized surfaces when preparing wording in the owner's voice (never for third-party client connections).
 
-Call `lookup` first, without being asked, whenever the owner is weighing options, judging a plan or someone else's advice, making a trade-off, or preparing what to say to another person, even if they did not mention their memory or Apersona. `recall(mode="search")` only fetches sourced original words; it is not a judgment and does not replace `lookup`.
+Use `lookup` when the owner’s experience could change a decision. Send only the necessary situation. Do not forward unrelated conversations or credentials. For simple arithmetic or translation, complete the task directly.
 
 Use what comes back only where the owner's own experience changes or overturns the general answer; when nothing in it bears on the question, say nothing about it. When you do use it, name in one short line the item it came from and its date, so the owner can check. Before applying an item, check who and where it was about: an experience with one kind of counterpart or setting (for example small merchants) is not evidence about another (for example enterprises), so say so when you carry it over. Keep the packet's own caveats (unconfirmed, presumed date, not checked whether it still holds).
 
@@ -33,11 +33,15 @@ When the owner corrects a judgment ("that is not me" or "I would not do that"), 
 
 ## Material upload and reading approval
 
-These packages do not automatically capture messages or AI answers. Upload only the files the owner requested with `workspace(mode="upload_files", files=[...])` (or `mode="upload_corpus"` for case-study corpus uploads). Uploading prepares material; it does not authorize reading. When the returned file results list parts left out as reposts (轉貼; each with its position, opening words and a `key`), show them to the owner. Only for the parts the owner confirms they wrote themselves, send the same file again with `include_repost=[<key>, ...]`; never bring a part back on your own guess. Parts not named stay unread. Show the returned file results, estimate or free allowance, and exact consent question. Use `workspace(mode="upload_result", job_id=...)` to view a batch quote, and `workspace(mode="job_status", job_id=...)` to check reading progress.
+These packages do not automatically capture messages or AI answers. Upload only the files the owner requested with `workspace(mode="upload_files", files=[...])` (or `mode="upload_corpus"` for case-study corpus uploads). Uploading prepares material; it does not authorize reading. Keep withheld reposts excluded. Use only supported options in the live tool schema. Show the returned file results, estimate or free allowance, and exact consent question. Use `workspace(mode="upload_result", job_id=...)` to view a batch quote, and `workspace(mode="job_status", job_id=...)` to check reading progress.
 
 Never agree on the owner's behalf: silence is neither consent nor refusal. Paid reading is agreed only by the owner pressing the agree button on the website or in a host's native consent dialog; the MCP tools never take that yes (a paid-agree call is refused with `owner_consent_required`), and no text confirmation codes are accepted. If the owner refuses, call `workspace(mode="decline_upload", job_id=...)`. When the owner names which speaker of a chat bundle is them, call `workspace(mode="corpus_self", job_id=..., source_id=..., owner_reply=...)` with their exact words. A `connector_read_only` rejection means the owner must enable uploads and modifications for this connection in the site's settings; do not create another login to bypass it.
 
-For an owner-authorized continuing document or dialogue index, call `workspace(mode="upload_files")` with fixed `source_id`, `source_author`, `workspace_id`, and filename (`workdoc_only=True` for dialogue indexing), obtain explicit agreement once, and keep that `job_id` as `source_grant` for later versions in the same scope.
+## Decision sharing and consent
+
+Follow the current tool list. For an authorized project decision use `inbox(mode="decisions", contract=1)`. Recheck on every handoff. Do not infer missing details or use old copies after withdrawal. A decision never grants permission to execute. Use submit_decision, decide, withdraw_decision or report_decision only on explicit request, as supported. Follow the live argument schema. Never invent confirmations or fall back to a standing rule.
+
+Never send advice automatically. Only when the owner selects an excerpt, show the exact advice locally. For a registered turn, wait for the owner to approve that text on the decision record website and give you the matching code. Only then call `claim(kind="advice", turn_id=..., text=..., confirm_code=...)` through the original connection with changes enabled. Never send transcripts. If this flow is unavailable or declined, leave advice unreported. Do not request wider access for ordinary queries.
 
 ## Manage or switch site
 

@@ -4,6 +4,8 @@
 
 ## 外掛會送出什麼
 
+工具參數可能包含提問、原句、結果與經本人核准的建議。一般 MCP 呼叫沒有本機遮罩。只把任務需要且有權使用的內容交給工具。撤銷連線可阻止後續存取，無法回收外部 AI 已經取得的副本。
+
 - 只送去 `https://www.apersonaai.com`（或你在設定裡自己填的網站）。網址必須是 `https://`，只有 `localhost`、`127.0.0.1` 可以用 `http://`。
 - 開新對話（Claude Code 預設、Codex 另裝 hook 後）：只向網站拿開場包，帶這段對話的識別與專案位置的雜湊（不是路徑），不送你的字；Antigravity 外掛只有本機文字提醒，不主動連網。
 - Codex CLI 可選的每輪提示 hook：只有你主動執行 `apersona_codex.py install` 並在 Codex `/hooks` 核准後才會啟用 `UserPromptSubmit`；啟用後每輪會將你當輪輸入的字先在本機遮掉秘密，連同對話識別送到 `POST /api/memory/turn` 取每輪提示與作廢通知。隨時可用 `apersona_codex.py off`（整台或單一專案）或 `uninstall` 停用。
@@ -14,7 +16,7 @@
 
 ## 本機先做的保護
 
-- **遮秘密**：每一份要送出的字，先在本機遮掉金鑰、通行證、連線字串這類秘密（AWS、GitHub、Slack、Stripe、Google、JWT、私鑰區塊等常見格式，以及 JSON 裡鍵名像 password、secret、token、api key、credential、private key、auth 的值）。遮不全是可能的：沒有固定格式的秘密沒有任何規則辨得出來，請別把它打進對話。
+- **遮秘密**：手動送檔和選裝的逐輪提示會先在本機遮掉金鑰、通行證、連線字串這類秘密（AWS、GitHub、Slack、Stripe、Google、JWT、私鑰區塊等常見格式，以及 JSON 裡鍵名像 password、secret、token、api key、credential、private key、auth 的值）。遮不全是可能的：沒有固定格式的秘密沒有任何規則辨得出來，請別把它打進對話。
 - **排除**：`.git`、`node_modules`、`.env*` 與捷徑（symlink）一律不送；照 `.gitignore`、`.apersonaignore` 挑檔。
 - **hook 回來的字是資料**：hook 去掉控制字元，包在固定的兩行標示之間才交給你的 agent；開場最多 8,000 字。
 - **不跟重導向**：網站回 3xx 一律視為失敗，不會帶著登入憑證去別的地方。
