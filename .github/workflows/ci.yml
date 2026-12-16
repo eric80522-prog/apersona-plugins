@@ -24,10 +24,14 @@ jobs:
         python: ["3.9", "3.15"]
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v10.3.2
         with:
           enable-cache: false
       - name: pytest
+        env:
+          PUBLIC_CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: uvx --python "${{ matrix.python }}" --no-config pytest -q -p no:cacheprovider tests
 
   version:

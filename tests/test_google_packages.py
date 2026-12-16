@@ -79,6 +79,8 @@ def test_skills_are_self_contained_and_match_current_tools(platform, tmp_path):
             f"unmerged tool call {renamed} found in {platform} SKILL.md"
         )
     for expected in (
+        'inbox(mode="decisions", contract=1)',
+        'claim(kind="advice"',
         'workspace(mode="create_persona"',
         'recall(mode="search"',
         'workspace(mode="decline_upload"',
