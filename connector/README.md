@@ -63,7 +63,7 @@
 2. 保留原題。回到同一段對話用 `opening` 核對人格，依原題需要用 `lookup` 判讀或用 `recall` 查原話。網站授權後，Codex 仍可能詢問單次工具許可。
 3. 工具就緒後直接接原題。只有對話停在等待授權時才提醒本人繼續。確認工具未載入時才重新載入連線，命令列可用 `codex resume` 選回原對話。勿重裝、另開代理代查或宣稱已取得資料。
 
-**整合 Codex App Server 時**　可先在宿主暫存尚未送出的任務。用同一對話的 `mcpServer/oauth/login`，核對 `mcpServer/oauthLogin/completed` 的伺服器、對話、登入識別與成功狀態，再用帶 `threadId` 的 `mcpServerStatus/list` 確認工具就緒。任務仍有效且尚未送出才送一次。取消、逾時或對話不符就停止，重複通知不可重送。這些操作由[宿主程式](https://developers.openai.com/codex/app-server/)執行，網站不能代替它啟動對話。
+**整合 Codex App Server 時**　可先在宿主暫存尚未送出的任務。用同一對話的 `mcpServer/oauth/login`，核對 `mcpServer/oauthLogin/completed` 的伺服器、對話、登入識別與成功狀態，再以 `mcpServerStatus/list` 同時指定 `threadId` 與 `serverName`，確認該對話的工具就緒。只查總清單可能看見其他連線的狀態。若登入由外部命令列完成，原對話的工具仍未載入，宿主可呼叫一次 `config/mcpServer/reload`，等就緒後重查。先核對人格，任務仍有效且尚未送出才送一次。正在回答時交回原輪，不另發新題。取消、逾時或對話不符就停止，重複通知不可重送。這些操作由[宿主程式](https://developers.openai.com/codex/app-server/)執行，網站不能代替它啟動對話。
 
 需要額外設定與排錯指引時，可改用[選配外掛](../README.md#optional)。
 
