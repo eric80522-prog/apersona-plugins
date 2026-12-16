@@ -1,6 +1,19 @@
-# Apersona 連接器與 Claude Code／Codex／Grok 外掛
+# Apersona · 連接你的 AI
 
-Apersona（https://www.apersonaai.com）把你本人的經驗與取捨，用在你正在做的真實任務上。這個庫提供遠端連接器，以及 Claude Code、Codex、Antigravity、Gemini CLI 與 Grok Build 外掛。
+讓 AI 在手上的任務中查到你曾經怎麼決定、當時有哪些條件，以及這次有什麼不同。
+
+**預設直接連遠端 MCP，外掛選配。** 已連過或裝過外掛，先在要使用的 AI 裡問「請用 Apersona 確認目前連到哪個人格」。能回覆正確人格就繼續原題。若要求登入，沿用那筆連線。請勿重複新增同名伺服器。
+
+## 第一次連接
+
+只選適用的一種方式。不用下載本庫或提供金鑰。
+
+- **Codex CLI** 在終端機執行 `codex mcp add apersona --url https://www.apersonaai.com/mcp`。
+- **Claude Code** 在終端機執行 `claude mcp add --transport http apersona https://www.apersonaai.com/mcp`。
+- **Gemini CLI** 執行 `gemini mcp add --transport http apersona https://www.apersonaai.com/mcp`，在對話中用 `/mcp auth apersona` 登入。
+- **其他 AI** 在支援遠端 MCP 和 OAuth 的設定中新增 Apersona，網址填 `https://www.apersonaai.com/mcp`。詳見[各平台接法](connector/README.md)。若工作區未開放，先用[網站](https://www.apersonaai.com/app)試問。
+
+由本人核對工作區、人格與權限後允許。回到原本的 AI 實際查一次，終端機登入成功仍須在桌面版另驗。需要人協助時說明卡在授權、找不到工具或查無依據，請勿貼上憑證。
 
 ## 先拿一件事來試
 
@@ -14,28 +27,10 @@ Apersona（https://www.apersonaai.com）把你本人的經驗與取捨，用在�
 
 這個公開庫提供接入程式。判讀由遠端服務處理。工具參數會傳往服務，請勿放入密碼、金鑰或不必要的私人資料。
 
-## 連接器和外掛差在哪
+<a id="optional"></a>
+## 選配外掛
 
-| | 連接器 | 外掛 |
-|---|---|---|
-| 是什麼 | 在 AI 助理加一個網址（MCP） | 裝進 Claude Code，除了 MCP 還有 hook 與指令 |
-| 能做什麼 | 助理需要時查你的記憶與預決策 | 同左，另有自動開場、查完記憶後確認收件與手動送資料 |
-| 適用 | Claude.ai、ChatGPT、Claude Code | Claude Code（Codex 的裝法見外掛說明） |
-| 登入 | OAuth，按「允許」 | Claude Code 的 MCP 與 hook 共用 `/apersona:login` 裝置登入（0.2.3 起） |
-
-上表的 hook 外掛是 Claude Code 版本。Codex 原生包是 skill 加遠端 MCP，由 skill 在任務中取開場與記憶，沒有自動 hook。
-
-## 安裝
-
-### Claude.ai、ChatGPT、Grok（`grok.com`／Grok Bot）
-
-照 [connector/README.md](connector/README.md) 加連接器，網址 `https://www.apersonaai.com/mcp`，登入按允許。
-
-### Claude Code：只要 MCP
-
-    claude mcp add --transport http apersona https://www.apersonaai.com/mcp
-
-裝了什麼：只在你的 Claude Code 設定加一個叫 `apersona` 的 MCP 伺服器，指向上面的網址；第一次用時走 OAuth 登入。需要開場包時，請助理呼叫 `opening`。
+直接連線就能查詢人格、判讀和已授權決議。是否自動呼叫由 AI 宿主決定。若需要下列額外功能，再選對應的外掛。內含 MCP 的套件與直接連線擇一，切換前先確認原有授權和設定，不要自行撤銷其他裝置的連線。
 
 ### Claude Code：自動取開場包
 
@@ -59,11 +54,11 @@ Apersona（https://www.apersonaai.com）把你本人的經驗與取捨，用在�
 
 回桌面重新載入外掛，選 Apersona 執行 setup，由本人完成一次 OAuth。接著直接問正在做的事，skill 會取開場、查本人經驗並附來源回答。這個 Codex 包不需要 Python／Bash、不載入 Claude hooks、不另做裝置碼登入。
 
-已用 Codex 桌面附帶 CLI 在隔離設定驗安裝、啟用及 MCP 載入；真人 OAuth 與首次問題仍須實走。詳細見 [接入說明](plugin/README.md)。
+Codex CLI 的直接連線與外掛均已用合成案例驗證登入、查詢與取證。各桌面版本的重新連線仍需個別確認。詳細見 [接入說明](plugin/README.md)。
 
-### Codex CLI：手動 MCP 與可選 hook
+### Codex CLI：選配本機 hook
 
-純 MCP 可使用遠端 OAuth；需要開場與每輪提示時，另有隔離安裝腳本與排錯步驟，見 [Codex 接入說明](plugin/README.md)。Codex hook 沒有自動確認 recall 收件的已驗證事件契約；客戶端須沿同一 MCP 憑證回傳 `received`，不能用另一筆裝置登入代確認。
+已直接連線且需要開場與每輪提示時，另有隔離安裝腳本與排錯步驟，見 [Codex 接入說明](plugin/README.md)。Codex hook 沒有自動確認 recall 收件的已驗證事件契約；客戶端須沿同一 MCP 憑證回傳 `received`，不能用另一筆裝置登入代確認。
 
 ### Antigravity／Gemini CLI／Grok Build
 
