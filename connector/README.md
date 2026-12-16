@@ -55,7 +55,11 @@
 
     codex mcp add apersona --url https://www.apersonaai.com/mcp
 
-已有設定但未登入時，執行 `codex mcp login apersona`，讓本人選擇範圍。回原對話請 AI 用 `opening` 核對人格。桌面若看不到工具，先檢查該端設定與連線狀態。需要額外設定與排錯指引時，可改用[選配外掛](../README.md#optional)。
+1. 新增時若已開啟登入，直接沿用。已有設定但未登入時才執行 `codex mcp login apersona`。使用 Codex 提供的登入流程，讓本人在瀏覽器確認人格與權限。不要讀取憑證檔或在聊天中貼金鑰。
+2. 保留原題。回到同一段對話用 `opening` 核對人格，依原題需要用 `lookup` 判讀或用 `recall` 查原話。網站授權後，Codex 仍可能詢問單次工具許可。
+3. 若已登入卻找不到工具，先停止並請本人重新載入連線。命令列可退出後執行 `codex resume`，選回原對話說「已授權，請繼續」。桌面版請在該端確認。工具未載入時勿重裝、另開代理代查或宣稱已取得資料。
+
+需要額外設定與排錯指引時，可改用[選配外掛](../README.md#optional)。
 
 ## Claude Code
 
