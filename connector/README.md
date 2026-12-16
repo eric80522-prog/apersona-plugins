@@ -51,13 +51,19 @@
 
 ## Codex
 
-第一次連接才執行以下指令。
+**桌面版**　在「設定 → MCP 伺服器」檢查 apersona。首次新增選 Streamable HTTP，網址填 `https://www.apersonaai.com/mcp`，儲存後按提示重新啟動。只有出現登入要求時才選 Authenticate。參考 [Codex 官方說明](https://developers.openai.com/codex/mcp/)。
+
+**更新時**　同一環境、連線與權限下，先沿用有效授權。更新外掛無須先解除連線。已撤銷、過期且無法續約或需要不同權限時才由本人決定是否重新授權。
+
+**命令列**　第一次連接才執行以下指令。
 
     codex mcp add apersona --url https://www.apersonaai.com/mcp
 
 1. 新增時若已開啟登入，直接沿用。已有設定但未登入時才執行 `codex mcp login apersona`。使用 Codex 提供的登入流程，讓本人在瀏覽器確認人格與權限。不要讀取憑證檔或在聊天中貼金鑰。
 2. 保留原題。回到同一段對話用 `opening` 核對人格，依原題需要用 `lookup` 判讀或用 `recall` 查原話。網站授權後，Codex 仍可能詢問單次工具許可。
-3. 若已登入卻找不到工具，先停止並請本人重新載入連線。命令列可退出後執行 `codex resume`，選回原對話說「已授權，請繼續」。桌面版請在該端確認。工具未載入時勿重裝、另開代理代查或宣稱已取得資料。
+3. 工具就緒後直接接原題。只有對話停在等待授權時才提醒本人繼續。確認工具未載入時才重新載入連線，命令列可用 `codex resume` 選回原對話。勿重裝、另開代理代查或宣稱已取得資料。
+
+**整合 Codex App Server 時**　可先在宿主暫存尚未送出的任務。用同一對話的 `mcpServer/oauth/login`，核對 `mcpServer/oauthLogin/completed` 的伺服器、對話、登入識別與成功狀態，再用帶 `threadId` 的 `mcpServerStatus/list` 確認工具就緒。任務仍有效且尚未送出才送一次。取消、逾時或對話不符就停止，重複通知不可重送。這些操作由[宿主程式](https://developers.openai.com/codex/app-server/)執行，網站不能代替它啟動對話。
 
 需要額外設定與排錯指引時，可改用[選配外掛](../README.md#optional)。
 

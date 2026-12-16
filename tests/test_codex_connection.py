@@ -41,3 +41,18 @@ def test_read_only_cli_diagnosis(monkeypatch, capsys, fields, expected):
     monkeypatch.setattr(subprocess, "run", listing)
     runpy.run_path(str(SCRIPT), run_name="__main__")
     assert capsys.readouterr() == (expected + "\n", "")
+
+
+def test_codex_update_preserves_connection_identity():
+    """A package version must not rename the existing connection or move its OAuth endpoint."""
+    root = Path(__file__).parents[1]
+    catalog = json.loads((root / ".agents/plugins/marketplace.json").read_text(encoding="utf-8"))
+    assert catalog["name"] == "apersona"
+    entry = next(item for item in catalog["plugins"] if item["name"] == "apersona")
+    package = root / entry["source"]["path"]
+    manifest = json.loads((package / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+    assert manifest["name"] == entry["name"]
+    servers = json.loads((package / manifest["mcpServers"]).read_text(encoding="utf-8"))["mcpServers"]
+    assert set(servers) == {"apersona"}
+    assert servers["apersona"]["type"] == "http"
+    assert servers["apersona"]["url"] == "https://www.apersonaai.com/mcp"
