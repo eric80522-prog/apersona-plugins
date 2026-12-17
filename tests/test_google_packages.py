@@ -46,7 +46,7 @@ RENAMED_TOOLS = (
 SIX = ("opening", "lookup", "recall", "inbox", "claim", "workspace")
 
 
-def test_google_packages_use_host_native_remote_transport():
+def test_google_packages_use_host_native_remote_transport() -> None:
     antigravity = json.loads((PLUGIN / "antigravity/mcp_config.json").read_text(encoding="utf-8"))
     manifest = json.loads((PLUGIN / "antigravity/.antigravity-plugin/plugin.json").read_text(encoding="utf-8"))
     gemini = json.loads((PLUGIN / "gemini/gemini-extension.json").read_text(encoding="utf-8"))
@@ -63,7 +63,7 @@ def test_google_packages_use_host_native_remote_transport():
 
 
 @pytest.mark.parametrize("platform", ["antigravity", "gemini", "codex", "grok"])
-def test_skills_are_self_contained_and_match_current_tools(platform, tmp_path):
+def test_skills_are_self_contained_and_match_current_tools(platform: str, tmp_path: Path) -> None:
     installed = tmp_path / platform
     shutil.copytree(PLUGIN / platform, installed)
     skill = installed / "skills/apersona/SKILL.md"
@@ -90,11 +90,13 @@ def test_skills_are_self_contained_and_match_current_tools(platform, tmp_path):
         assert expected in text, f"missing {expected} in {platform} SKILL.md"
     assert all(f"`{tool}`" in text for tool in SIX), f"not all six tools named in {platform} SKILL.md"
     # the server refuses `claim(kind="confirm_answer")` without the owner's words too
-    assert re.search(r"`confirm_answer`[^.]* requires? `owner_reply`", text), f"confirm without owner_reply in {platform}"
+    assert re.search(r"`confirm_answer`[^.]* requires? `owner_reply`", text), (
+        f"confirm without owner_reply in {platform}"
+    )
 
 
 @pytest.mark.parametrize("event", ["SessionStart", "PreInvocation"])
-def test_installed_antigravity_guidance_does_not_expose_input(event, tmp_path):
+def test_installed_antigravity_guidance_does_not_expose_input(event: str, tmp_path: Path) -> None:
     installed = tmp_path / "installed plugin"
     shutil.copytree(PLUGIN / "antigravity", installed)
     hooks = json.loads((installed / "hooks.json").read_text(encoding="utf-8"))
@@ -125,13 +127,14 @@ def test_installed_antigravity_guidance_does_not_expose_input(event, tmp_path):
     output = json.loads(result.stdout)
     assert "terminationBehavior" not in output
     assert len(output["injectSteps"]) == 1
-    assert isinstance(output["injectSteps"][0]["systemMessage"]["systemMessage"], str)
+    guidance = output["injectSteps"][0]["systemMessage"]["systemMessage"]
+    assert "opening" in guidance and "create_persona" not in guidance
     assert secret not in result.stdout
     assert "Stop" not in hooks["apersona-guidance"]
     assert not result.stderr
 
 
-def test_antigravity_guidance_skips_repeat_pre_invocation(tmp_path):
+def test_antigravity_guidance_skips_repeat_pre_invocation(tmp_path: Path) -> None:
     installed = tmp_path / "antigravity"
     shutil.copytree(PLUGIN / "antigravity", installed)
     result = subprocess.run(
@@ -146,14 +149,14 @@ def test_antigravity_guidance_skips_repeat_pre_invocation(tmp_path):
     assert result.stderr == ""
 
 
-def test_antigravity_guidance_reminds_a_conversation_once(tmp_path):
+def test_antigravity_guidance_reminds_a_conversation_once(tmp_path: Path) -> None:
     """Regressions: with no `invocationNum` PreInvocation fired the reminder on every tool call; with one, SessionStart
     and the first PreInvocation both fired it, two copies in the conversation's first turn."""
     temp = tmp_path / "temp"
     temp.mkdir()
     env = {**os.environ, "TMPDIR": str(temp), "TEMP": str(temp), "TMP": str(temp)}
 
-    def steps(conversation, event, **more: object):
+    def steps(conversation: str, event: str, **more: object) -> int:
         result = subprocess.run(
             [sys.executable, str(PLUGIN / "antigravity/scripts/remind.py")],
             input=json.dumps({"conversationId": conversation, "hookEventName": event, **more}),
@@ -180,7 +183,7 @@ def test_antigravity_guidance_reminds_a_conversation_once(tmp_path):
     assert steps("chat-c", "SessionStart") == 1
 
 
-def test_antigravity_set_site_switches_local_and_resets(tmp_path):
+def test_antigravity_set_site_switches_local_and_resets(tmp_path: Path) -> None:
     installed = tmp_path / "antigravity"
     shutil.copytree(PLUGIN / "antigravity", installed)
     script = installed / "scripts/set_site.py"
@@ -203,7 +206,7 @@ def test_antigravity_set_site_switches_local_and_resets(tmp_path):
 
 
 @pytest.mark.parametrize("payload", ["not-json", "[]", "{}", '{"conversationId": 3}'])
-def test_antigravity_guidance_ignores_unrecognized_context(payload, tmp_path):
+def test_antigravity_guidance_ignores_unrecognized_context(payload: str, tmp_path: Path) -> None:
     result = subprocess.run(
         [sys.executable, str(PLUGIN / "antigravity/scripts/remind.py")],
         input=payload,
@@ -216,7 +219,7 @@ def test_antigravity_guidance_ignores_unrecognized_context(payload, tmp_path):
     assert result.stderr == ""
 
 
-def test_grok_package_manifest_mcp_and_session_start_hook(tmp_path):
+def test_grok_package_manifest_mcp_and_session_start_hook(tmp_path: Path) -> None:
     marketplace = json.loads((PLUGIN.parent / ".grok-plugin/marketplace.json").read_text(encoding="utf-8"))
     assert marketplace["name"] == "apersona"
     assert marketplace["plugins"][0]["source"] == {"type": "local", "path": "./plugin/grok"}
@@ -243,6 +246,7 @@ def test_grok_package_manifest_mcp_and_session_start_hook(tmp_path):
     out = json.loads(result.stdout)["hookSpecificOutput"]
     assert out["hookEventName"] == "SessionStart"
     assert "opening" in out["additionalContext"]
+    assert "create_persona" not in out["additionalContext"]
     assert secret not in result.stdout
     bad = subprocess.run(
         [sys.executable, str(installed / "scripts/remind.py"), "--host", "grok"],
