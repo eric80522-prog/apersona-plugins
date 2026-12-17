@@ -8,6 +8,7 @@
 
 只選適用的一種方式。不用下載本庫或提供金鑰。
 
+- **Codex 桌面版** 優先在設定的 MCP 伺服器連接，詳見[桌面步驟](connector/README.md#codex)。更新外掛時沿用有效授權。
 - **Codex CLI** 在終端機執行 `codex mcp add apersona --url https://www.apersonaai.com/mcp`。
 - **Claude Code** 在終端機執行 `claude mcp add --transport http apersona https://www.apersonaai.com/mcp`。
 - **Gemini CLI** 執行 `gemini mcp add --transport http apersona https://www.apersonaai.com/mcp`，在對話中用 `/mcp auth apersona` 登入。
