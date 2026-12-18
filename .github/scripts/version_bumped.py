@@ -45,6 +45,15 @@ def main() -> int:
         print("plugin/ unchanged: nothing reaches users, no version needed")
         return 0
     failed = False
+    versions: dict[str, str] = {}
+    for folder, manifest in sorted(PACKAGES.items()):
+        with open(manifest, encoding="utf-8") as handle:
+            versions[manifest] = str(json.loads(handle.read())["version"])
+    if len(set(versions.values())) != 1:
+        failed = True
+        print("All host plugin manifests must share one unified version:")
+        for manifest, ver in versions.items():
+            print(f"  {manifest}: {ver}")
     for folder, count in sorted(changed.items()):
         manifest = PACKAGES[folder]
         with open(manifest, encoding="utf-8") as handle:
@@ -60,9 +69,7 @@ def main() -> int:
             continue
         failed = True
         print(f"{folder} changed ({count} files) but {manifest} is {now}, not above main's {was}:")
-        print("  users of that package would keep the old copy. Raise its version in this pull request.")
-        if folder == "plugin/":
-            print("  For the Claude Code plugin, raise USER_AGENT in plugin/scripts/apersona_safe.py to match.")
+        print("  users of that package would keep the old copy. Raise the unified version across all manifests.")
     return 1 if failed else 0
 
 
