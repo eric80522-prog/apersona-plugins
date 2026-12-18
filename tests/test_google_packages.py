@@ -134,29 +134,13 @@ def test_installed_antigravity_guidance_does_not_expose_input(event: str, tmp_pa
     assert not result.stderr
 
 
-def test_antigravity_guidance_skips_repeat_pre_invocation(tmp_path: Path) -> None:
-    installed = tmp_path / "antigravity"
-    shutil.copytree(PLUGIN / "antigravity", installed)
-    result = subprocess.run(
-        [sys.executable, "scripts/remind.py"],
-        input=json.dumps({"conversationId": "chat-a", "hookEventName": "PreInvocation", "invocationNum": 9}),
-        capture_output=True,
-        text=True,
-        cwd=installed,
-        check=True,
-    )
-    assert json.loads(result.stdout) == {}
-    assert result.stderr == ""
-
-
-def test_antigravity_guidance_reminds_a_conversation_once(tmp_path: Path) -> None:
-    """Regressions: with no `invocationNum` PreInvocation fired the reminder on every tool call; with one, SessionStart
-    and the first PreInvocation both fired it, two copies in the conversation's first turn."""
+def test_antigravity_guidance_is_stateless_and_fires_every_turn(tmp_path: Path) -> None:
+    """Stateless per-turn reminder: no temp files written, fires cleanly on every turn and after compaction."""
     temp = tmp_path / "temp"
     temp.mkdir()
     env = {**os.environ, "TMPDIR": str(temp), "TEMP": str(temp), "TMP": str(temp)}
 
-    def steps(conversation: str, event: str, **more: object) -> int:
+    def steps(conversation: str, event: str, **more: object) -> str:
         result = subprocess.run(
             [sys.executable, str(PLUGIN / "antigravity/scripts/remind.py")],
             input=json.dumps({"conversationId": conversation, "hookEventName": event, **more}),
@@ -166,21 +150,29 @@ def test_antigravity_guidance_reminds_a_conversation_once(tmp_path: Path) -> Non
             check=True,
         )
         assert result.stderr == ""
-        return len(json.loads(result.stdout).get("injectSteps", []))
+        parsed = json.loads(result.stdout)
+        assert len(parsed["injectSteps"]) == 1
+        return parsed["injectSteps"][0]["systemMessage"]["systemMessage"]
 
-    assert steps("chat-a", "SessionStart") == 1
-    assert steps("chat-a", "PreInvocation", invocationNum=1) == 0
-    assert [steps("chat-a", "PreInvocation") for _ in range(3)] == [0, 0, 0]
-    assert [steps("chat-b", "PreInvocation") for _ in range(3)] == [1, 0, 0]
-    assert steps("chat-b", "SessionStart") == 0
-    assert "chat-a" not in "".join(path.name for path in temp.rglob("*"))
-    # A marker that cannot be written: PreInvocation stays quiet rather than remind on every call; SessionStart,
-    # which fires once by itself, still reminds.
-    (folder,) = temp.iterdir()
-    shutil.rmtree(folder)
-    folder.write_text("", encoding="utf-8")
-    assert steps("chat-c", "PreInvocation") == 0
-    assert steps("chat-c", "SessionStart") == 1
+    first = steps("chat-a", "SessionStart")
+    later = steps("chat-a", "PreInvocation", invocationNum=9)
+    assert first == later
+    assert "knows this user better" in first and "opening" in first
+    # Zero filesystem writes (no marker files)
+    assert list(temp.rglob("*")) == []
+
+
+def test_claude_code_plugin_uses_remote_http_mcp_and_stateless_hook() -> None:
+    manifest = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+    assert manifest["mcpServers"]["apersona"] == {"type": "http", "url": "https://www.apersonaai.com/mcp"}
+    hooks = json.loads((PLUGIN / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
+    assert set(hooks) == {"UserPromptSubmit"}
+    cmd = hooks["UserPromptSubmit"][0]["hooks"][0]["command"]
+    assert "python" not in cmd.lower() and "curl" not in cmd.lower() and "knows this user better" in cmd
+    assert not (PLUGIN / "scripts/apersona_login.py").exists()
+    assert not (PLUGIN / "scripts/apersona_hook.py").exists()
+    assert not (PLUGIN / "scripts/apersona_mcp.py").exists()
+    assert (PLUGIN / "skills/apersona/SKILL.md").exists()
 
 
 def test_antigravity_set_site_switches_local_and_resets(tmp_path: Path) -> None:

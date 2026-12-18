@@ -9,7 +9,7 @@
     {
       "name": "apersona",
       "source": "./plugin",
-      "description": "在 Claude Code 自動拿開場包和確認收件，並用 MCP 查本人記憶、判讀或手動送資料。"
+      "description": "遠端 HTTP MCP（OAuth）連結 Apersona，搭配輕量 SKILL.md 與超短無狀態每輪提醒。"
     }
   ]
 }
