@@ -1,26 +1,13 @@
 {
   "hooks": {
-    "SessionStart": [
+    "UserPromptSubmit": [
       {
         "matcher": "",
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/hook.sh\" opening",
-            "timeout": 5,
-            "statusMessage": "正在拿開場包…"
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "^(mcp__apersona__recall|mcp__plugin_apersona_apersona__recall)$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/hook.sh\" receipt",
-            "timeout": 5
+            "command": "printf '%s\\n' 'Apersona: Before answering, ask — would an AI that knows this user better give a different answer? If yes, call Apersona (lookup for trade-offs/decisions, recall for verbatim history; opening is optional and active rules are re-verified on every call).'",
+            "timeout": 2
           }
         ]
       }

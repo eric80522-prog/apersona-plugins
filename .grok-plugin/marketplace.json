@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "apersona",
-      "description": "在 Grok Build 透過遠端 MCP（OAuth）取開場包、查記憶與預決策，並由 SessionStart hook 注入工具指引。",
+      "description": "在 Grok Build 透過遠端 MCP（OAuth）連結 Apersona，搭配輕量 SKILL.md 與超短無狀態每輪提醒。",
       "category": "productivity",
       "source": {
         "type": "local",
