@@ -77,3 +77,15 @@ def test_codex_installs_its_own_opaque_listing_and_skill_icon():
     assert png == LISTING_ICON.read_bytes()
     assert png.startswith(b"\x89PNG\r\n\x1a\n") and png[16:20] == png[20:24]
     assert png[25] == 2 and b"tRNS" not in png
+
+
+def test_all_host_manifests_share_one_unified_version():
+    manifests = (
+        PLUGIN / ".claude-plugin/plugin.json",
+        PLUGIN / "antigravity/.antigravity-plugin/plugin.json",
+        PLUGIN / "codex/.codex-plugin/plugin.json",
+        PLUGIN / "gemini/gemini-extension.json",
+        PLUGIN / "grok/.grok-plugin/plugin.json",
+    )
+    versions = {m.relative_to(ROOT).as_posix(): json.loads(m.read_text(encoding="utf-8"))["version"] for m in manifests}
+    assert len(set(versions.values())) == 1, versions
