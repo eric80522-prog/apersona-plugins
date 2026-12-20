@@ -16,6 +16,11 @@ _SK_BODY: Final = r"(?u:[\w-]{12,})"
 _BEARER_BODY: Final = r"(?u:[\w./+=-]+)"
 _BEFORE_HAN_PROSE: Final = r"(?<![㐀-鿿豈-﫿])"
 _NAMED: Final = r"api[_-]?key|token|passw(?:or)?d|secret|credential|private[_-]?key|密碼|密码|口令|金鑰|密鑰|私鑰"
+_BANK_NAMED: Final = (
+    r"銀行帳號|银行账号|匯款帳號|汇款账号|轉帳帳號|转账账号|收款帳號|收款账号|帳戶號碼|账户号码|銀行帳戶|银行账户"
+    r"|bank[\s_-]?account(?:[\s_-]?(?:no|num|number))?|account[\s_-]?(?:no|num|number)|iban"
+)
+_BANK_VALUE: Final = r"(?:[A-Z]{2}[0-9]{2}(?:[ -]?[A-Z0-9]){11,30}|[0-9](?:[ -]?[0-9]){7,21})"
 
 _SECRETS: Final = (
     (re.compile(r"(?s)-----BEGIN [^-\n]*PRIVATE KEY[^-\n]*-----.*?-----END [^-\n]*PRIVATE KEY[^-\n]*-----"), SECRET),
@@ -28,6 +33,10 @@ _SECRETS: Final = (
         re.compile(
             rf"(?im)((?:{_NAMED})[\w.-]{{0,40}}[\"']?\s*(?!://[^\s:/@]+:{re.escape(SECRET)}@)[:=：]\s*)" + _VALUE
         ),
+        r"\1" + SECRET,
+    ),
+    (
+        re.compile(rf"(?im)((?:{_BANK_NAMED})[\"']?\s*[:=：]?\s*){_BANK_VALUE}"),
         r"\1" + SECRET,
     ),
     (
@@ -55,6 +64,16 @@ SECRET_KEY: Final = re.compile(
 
 _CARD: Final = re.compile(r"(?<![A-Za-z0-9])[0-9](?:[ -]?[0-9]){12,18}(?![A-Za-z0-9])")
 _TW_ID: Final = re.compile(r"\b[A-Za-z][12][0-9]{8}\b", re.ASCII)
+_IBAN: Final = re.compile(r"\b[A-Z]{2}[0-9]{2}(?:[ -]?[A-Z0-9]){11,30}\b", re.ASCII)
+
+
+def _iban(match: re.Match[str]) -> str:
+    raw = re.sub(r"[ -]", "", match[0])
+    if not (15 <= len(raw) <= 34):
+        return match[0]
+    rearranged = raw[4:] + raw[:4]
+    expanded = "".join(str(ord(ch) - 55) if ch.isalpha() else ch for ch in rearranged)
+    return SECRET if int(expanded) % 97 == 1 else match[0]
 
 
 def _card(match: re.Match[str]) -> str:
@@ -73,10 +92,10 @@ def _tw_id(match: re.Match[str]) -> str:
 
 
 def redact_secrets(text: str) -> str:
-    """Recognised credential shapes, credit cards, and Taiwan IDs become SECRET; nothing restores them."""
+    """Recognised credential shapes, credit cards, bank accounts, IBANs, and Taiwan IDs become SECRET."""
     for pattern, replacement in _SECRETS:
         text = pattern.sub(replacement, text)
-    return _TW_ID.sub(_tw_id, _CARD.sub(_card, text))
+    return _IBAN.sub(_iban, _TW_ID.sub(_tw_id, _CARD.sub(_card, text)))
 
 
 def redact_json(value: object, mask: Callable[[str], str] = redact_secrets) -> object:
