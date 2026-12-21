@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "apersona",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "icon": "./.claude-plugin/icon.png",
   "description": "遠端 HTTP MCP（OAuth）連結 Apersona，搭配輕量 SKILL.md 與超短無狀態每輪提醒。",
   "author": {

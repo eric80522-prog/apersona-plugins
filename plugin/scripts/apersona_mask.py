@@ -8,7 +8,8 @@ become `[秘密已遮]` before anything leaves the machine. Nothing restores the
 from __future__ import annotations
 
 import re
-from typing import Callable, Final, cast
+from collections.abc import Callable
+from typing import Final, cast
 
 SECRET: Final = "[秘密已遮]"
 _VALUE: Final = r"(?:\"[^\"\n]*\"|'[^'\n]*'|「[^」\n]*」|“[^”\n]*”|[^\s,;，；。、]+)"
@@ -17,7 +18,7 @@ _BEARER_BODY: Final = r"(?u:[\w./+=-]+)"
 _BEFORE_HAN_PROSE: Final = r"(?<![㐀-鿿豈-﫿])"
 _NAMED: Final = r"api[_-]?key|token|passw(?:or)?d|secret|credential|private[_-]?key|密碼|密码|口令|金鑰|密鑰|私鑰"
 _BANK_NAMED: Final = (
-    r"銀行帳號|银行账号|匯款帳號|汇款账号|轉帳帳號|转账账号|收款帳號|收款账号|帳戶號碼|账户号码|銀行帳戶|银行账户"
+    r"銀行帳號|银行账号|匯款帳號|汇款账号|轉帳帳號|转账账号|收款帳號|收款账号|帳戶號碼|账户号码|銀行帳戶|银行账户|公司帳戶|公司账户|匯款帳戶|汇款账户"
     r"|bank[\s_-]?account(?:[\s_-]?(?:no|num|number))?|account[\s_-]?(?:no|num|number)|iban"
 )
 _BANK_VALUE: Final = r"(?:[A-Z]{2}[0-9]{2}(?:[ -]?[A-Z0-9]){11,30}|[0-9](?:[ -]?[0-9]){7,21})"
@@ -36,7 +37,9 @@ _SECRETS: Final = (
         r"\1" + SECRET,
     ),
     (
-        re.compile(rf"(?im)((?:{_BANK_NAMED})[\"']?\s*[:=：]?\s*){_BANK_VALUE}"),
+        re.compile(
+            rf"(?im)((?:{_BANK_NAMED})[\"']?[ \t]*(?:[（(][^()（）\r\n]{{1,64}}[）)][ \t]*)?[:=：]?\s*){_BANK_VALUE}"
+        ),
         r"\1" + SECRET,
     ),
     (
